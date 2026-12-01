@@ -159,6 +159,7 @@
   .similar small { display: block; margin-top: 2px; font-size: 13px; color: var(--sub); }
   .btn.sm { width: auto; flex: none; height: 40px; margin: 0; padding: 0 14px; font-size: 14px; border-radius: 10px; }
   .similar .btn.ghost { margin-top: 12px; height: 48px; }
+  .note { margin: 10px 2px 0; font-size: 13px; color: var(--sub); }
   .days { display: flex; gap: 8px; margin-top: 10px; }
   .days button { height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
   .days button.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
@@ -355,18 +356,15 @@
   </div>
   <div class="row" style="margin-top:16px">
     <div>
-      <label for="seats">총 인원 (나 포함)</label>
-      <select id="seats" onchange="partyOptions(); calc()"><option value="2">2명</option><option value="3">3명</option><option value="4" selected>4명</option></select>
+      <label for="seats">인원 (나 포함)</label>
+      <select id="seats" onchange="calc()"><option value="2">2명</option><option value="3">3명</option><option value="4" selected>4명</option></select>
     </div>
-    <div>
-      <label for="party">이미 같이 가는 일행</label>
-      <select id="party" onchange="calc()"></select>
+    <div class="won">
+      <label for="fare">예상 택시비</label>
+      <input id="fare" type="number" inputmode="numeric" min="0" placeholder="24000" oninput="calc()">
     </div>
   </div>
-  <div class="field won" style="margin-top:16px">
-    <label for="fare">예상 택시비</label>
-    <input id="fare" type="number" inputmode="numeric" min="0" placeholder="24000" oninput="calc()">
-  </div>
+  <p class="note">같이 가기로 한 동료가 있으면, 그 동료도 앱에 들어와서 이 글에 직접 동승 요청하게 해 주세요.</p>
   <div class="per" id="per" aria-live="polite"></div>
   <div class="similar" id="similar" hidden>
     <p class="sim-t">비슷한 모집글이 있어요</p>
@@ -548,17 +546,9 @@ function setRoute(el, a, b) {
 }
 function swapPlaces() { [$('from').value, $('to').value] = [$('to').value, $('from').value]; }
 
-// 일행(나 빼고)은 총 인원보다 적어야 한다: 최소 1자리는 모집
-function partyOptions() {
-  const max = +$('seats').value - 2, cur = Math.min(+$('party').value || 0, max);
-  $('party').innerHTML = Array.from({ length: max + 1 }, (_, k) => `<option value="${k}">${k ? k + '명' : '없음 (나 혼자)'}</option>`).join('');
-  $('party').value = cur;
-}
-partyOptions();
-
 function calc() {
-  const fare = +$('fare').value, seats = +$('seats').value, open = seats - 1 - +$('party').value;
-  $('per').innerHTML = fare ? `<span>${seats}명이 나누면 인당 · ${open}자리 모집</span><b>약 ${won(fare / seats)}원</b>` : '';
+  const fare = +$('fare').value, seats = +$('seats').value;
+  $('per').innerHTML = fare ? `<span>${seats}명이 나누면 인당</span><b>약 ${won(fare / seats)}원</b>` : '';
 }
 
 function showApp() {
@@ -594,7 +584,7 @@ function tab(name) {
 
 async function load() {
   const { data, error } = await db.from('rides')
-    .select('id, owner, from_place, to_place, depart_at, seats, fare, host:profiles!rides_owner_fkey(name, company, dept, title), ride_members(user_id, party, member:profiles(name))')
+    .select('id, owner, from_place, to_place, depart_at, seats, fare, host:profiles!rides_owner_fkey(name, company, dept, title), ride_members(user_id, member:profiles(name))')
     .gte('depart_at', new Date().toISOString())   // 출발 시간이 지난 글은 숨김
     .order('depart_at');
   if (error) return say('목록을 불러오지 못했어요: ' + error.message);
@@ -620,13 +610,13 @@ async function add(force) {
   if (departAt > plusDays(31)) return say('30일 안의 날짜로 정해 주세요.');
   if (!force) {
     await load();   // 최신 목록으로 확인
-    const sim = similarRides(from, to, departAt), party = 1 + +$('party').value;
+    const sim = similarRides(from, to, departAt);
     if (sim.length) {
       $('simList').innerHTML = sim.slice(0, 3).map(r => {
-        const d = new Date(r.depart_at), left = r.seats - seatsTaken(r), h = r.host || {}, ok = left >= party;
+        const d = new Date(r.depart_at), left = r.seats - seatsTaken(r), h = r.host || {};
         return `<li><div><b>${dayLabel(d)} ${d.toTimeString().slice(0, 5)}</b> ${esc(r.from_place)} → ${esc(r.to_place)}
           <small>모집 ${esc(h.name)} ${esc(h.title)} · ${seatsTaken(r)}/${r.seats}명 · 남은 자리 ${left}</small></div>
-          <button class="btn sm" ${ok ? '' : 'disabled'} onclick="joinSimilar(${r.id}, ${party})">${ok ? (party > 1 ? `일행 ${party}명 동승` : '동승 요청') : '자리 부족'}</button></li>`;
+          <button class="btn sm" onclick="joinSimilar(${r.id})">동승 요청</button></li>`;
       }).join('');
       $('similar').hidden = false;
       $('similar').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -635,7 +625,7 @@ async function add(force) {
   }
   $('similar').hidden = true;
   $('addBtn').disabled = true;
-  const { error } = await db.from('rides').insert({ from_place: from, to_place: to, depart_at: departAt.toISOString(), seats: +$('seats').value, party: 1 + +$('party').value, fare: +$('fare').value || 0 });
+  const { error } = await db.from('rides').insert({ from_place: from, to_place: to, depart_at: departAt.toISOString(), seats: +$('seats').value, fare: +$('fare').value || 0 });
   $('addBtn').disabled = false;
   if (error) return say('올리지 못했어요: ' + error.message);
   tab('list');   // 올린 뒤에는 목록으로 이동해 내 글을 보여준다
@@ -643,26 +633,21 @@ async function add(force) {
   load();
 }
 
-// 안내 상자에서 바로 동승 요청 (글쓰기에서 고른 일행 수 그대로)
-async function joinSimilar(id, party) {
+// 안내 상자에서 바로 동승 요청
+async function joinSimilar(id) {
   $('similar').hidden = true;
   tab('list');
   say('', 'ok');
-  await join(id, party);
+  await join(id);
   if (!$('msg').textContent) say('동승 요청했어요. 새 글은 올리지 않았어요.', 'ok');
 }
 
-let picking = null;   // 인원 고르는 중인 모집글
-const seatsTaken = r => (r.ride_members || []).reduce((a, m) => a + (m.party || 1), 0);
-async function join(id, party) {
-  const r = rides.find(x => x.id === id), left = r.seats - seatsTaken(r);
-  if (!party && left >= 2) { picking = id; return render(); }
-  picking = null;
-  const { error } = await db.from('ride_members').insert({ ride_id: id, party: party || 1 });
-  if (error) say(/모집이 끝났/.test(error.message) ? '방금 모집이 끝났어요.' : /자리가 부족/.test(error.message) ? '그 사이 자리가 줄었어요. 인원을 다시 골라 주세요.' : '참여하지 못했어요: ' + error.message);
+const seatsTaken = r => (r.ride_members || []).length;
+async function join(id) {
+  const { error } = await db.from('ride_members').insert({ ride_id: id });
+  if (error) say(/모집이 끝났/.test(error.message) ? '방금 모집이 끝났어요.' : '참여하지 못했어요: ' + error.message);
   load();
 }
-function cancelPick() { picking = null; render(); }
 async function leave(id) {
   await db.from('ride_members').delete().eq('ride_id', id).eq('user_id', me.id);
   load();
@@ -670,7 +655,7 @@ async function leave(id) {
 // 브라우저 확인 창(confirm)은 앱 안 브라우저(카카오톡 등)에서 막히므로 카드 안에서 한 번 더 확인
 let confirming = null;
 async function remove(id, sure) {
-  if (!sure) { confirming = id; picking = null; return render(); }
+  if (!sure) { confirming = id; return render(); }
   confirming = null;
   await db.from('rides').delete().eq('id', id);
   say('모집글을 삭제했어요.', 'ok');
@@ -764,11 +749,11 @@ function onNotif({ new: n }) {   // 새 알림이 오면 숫자를 올리고 화
 
 function card(r) {
   const members = r.ride_members || [];
-  const joined = seatsTaken(r), full = joined >= r.seats, left = r.seats - joined;
+  const joined = seatsTaken(r), full = joined >= r.seats;
   const mine = r.owner === me.id, inIt = members.some(x => x.user_id === me.id);
   const dep = new Date(r.depart_at), time = dep.toTimeString().slice(0, 5), day = dayLabel(dep);
   const dots = Array.from({ length: r.seats }, (_, k) => `<i class="${k < joined ? 'on' : ''}"></i>`).join('');
-  const names = members.map(x => esc(x.member?.name) + (x.party > 1 ? ` 외 ${x.party - 1}명` : '')).join(', ');
+  const names = members.map(x => esc(x.member?.name)).join(', ');
   const h = r.host || {};
   const button = mine && confirming === r.id
       ? `<div class="pick danger-box"><p>이 모집글을 삭제할까요?</p><span class="sub">함께 타기로 한 사람에게도 알림이 가요.</span>
@@ -777,11 +762,7 @@ function card(r) {
     : mine ? `<button class="btn danger" onclick="remove(${r.id})">모집글 삭제</button>`
     : inIt ? `<button class="btn ghost" onclick="leave(${r.id})">동승 취소</button>`
     : full ? `<button class="btn" disabled>모집 완료</button>`
-    : picking === r.id
-      ? `<div class="pick"><p>몇 명이 타요? <span>남은 자리 ${left}</span></p>
-           <div class="pick-btns">${Array.from({ length: Math.min(left, 3) }, (_, k) => `<button class="btn${k ? ' ghost' : ''}" onclick="join(${r.id}, ${k + 1})">${k ? '나 + 일행 ' + k + '명' : '나 혼자'}</button>`).join('')}</div>
-           <button class="link" onclick="cancelPick()">취소</button></div>`
-      : `<button class="btn" onclick="join(${r.id})">동승 요청</button>`;
+    : `<button class="btn" onclick="join(${r.id})">동승 요청</button>`;
   return `
   <article class="card ride${full && !inIt ? ' full' : ''}">
     <div class="when"><span class="day${day === '오늘' ? '' : ' later'}">${day}</span><time>${time}</time></div>

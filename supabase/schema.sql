@@ -294,3 +294,9 @@ begin
           || case when new.party > 1 then ', 일행 ' || (new.party - 1) || '명 포함' else '' end || ')');
   return new;
 end $$;
+-- 9) 일행 기능 제거: 한 사람이 한 자리. 같이 가는 동료도 각자 앱에서 동승 요청한다.
+alter table public.rides        drop constraint if exists rides_party_check;
+alter table public.rides        drop constraint if exists rides_party_lt_seats;
+alter table public.rides        add constraint rides_party_check check (party = 1);
+alter table public.ride_members drop constraint if exists ride_members_party_check;
+alter table public.ride_members add constraint ride_members_party_check check (party = 1);
