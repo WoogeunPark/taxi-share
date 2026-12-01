@@ -71,7 +71,8 @@ function join(i) { rides[i].joined++; save(); }
 function save() { localStorage.setItem('rides', JSON.stringify(rides)); render(); }
 
 function render() {
-  document.getElementById('list').innerHTML = rides.map((r, i) => `
+  const now = new Date().toTimeString().slice(0, 5); // 지금 시각 "HH:MM"
+  document.getElementById('list').innerHTML = rides.map((r, i) => r.time < now ? '' : `
     <div class="box ride">
       <h3>${r.from} → ${r.to}</h3>
       <p>출발 ${r.time} · ${r.joined}/${r.seats}명</p>
