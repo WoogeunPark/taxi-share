@@ -209,3 +209,88 @@ create trigger notify_delete before delete on public.rides
 
 -- 7) 새 글·참여·알림이 새로고침 없이 바로 보이게 (Realtime)
 alter publication supabase_realtime add table public.rides, public.ride_members, public.notifications;
+
+-- 8) 일행: 나를 포함해 함께 타는 사람 수(1~3명). 자리는 일행 수만큼 찬다.
+alter table public.rides        add column if not exists party int not null default 1 check (party between 1 and 3);
+alter table public.rides        drop constraint if exists rides_party_lt_seats;
+alter table public.rides        add constraint rides_party_lt_seats check (party < seats);   -- 올릴 때 최소 1자리는 남아야
+alter table public.ride_members add column if not exists party int not null default 1 check (party between 1 and 3);
+
+-- 글을 올린 사람은 자기 일행과 함께 자동 참여
+create or replace function public.owner_joins() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.ride_members (ride_id, user_id, party) values (new.id, new.owner, new.party);
+  return new;
+end $$;
+
+-- 남은 자리보다 많은 일행은 못 탄다
+create or replace function public.check_seats() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare cap int; cnt int;
+begin
+  select seats into cap from public.rides where id = new.ride_id for update;
+  select coalesce(sum(party), 0) into cnt from public.ride_members where ride_id = new.ride_id;
+  if cnt >= cap then raise exception '이미 모집이 끝났습니다'; end if;
+  if cnt + new.party > cap then raise exception '남은 자리가 부족합니다 (남은 자리 %)', cap - cnt; end if;
+  return new;
+end $$;
+
+-- "박우근 선임님" / "박우근 선임님 외 1명"
+create or replace function public.member_label(uid uuid, party int) returns text
+language sql stable set search_path = '' as $$
+  select p.name || ' ' || p.title || '님' || case when party > 1 then ' 외 ' || (party - 1) || '명' else '' end
+  from public.profiles p where p.id = uid
+$$;
+
+create or replace function public.notify_join() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare r public.rides; n int; who text; route text; is_full boolean;
+begin
+  select * into r from public.rides where id = new.ride_id;
+  if new.user_id = r.owner then return new; end if;   -- 글 올릴 때 작성자 자동 참여는 제외
+  select coalesce(sum(party), 0) into n from public.ride_members where ride_id = new.ride_id;
+  who := public.member_label(new.user_id, new.party);
+  route := public.ride_label(r);
+  is_full := n >= r.seats;
+  insert into public.notifications (user_id, ride_id, kind, body)
+  select m.user_id, r.id,
+         case when is_full then 'full' else 'join' end,
+         case when is_full then route || ' 모집이 완료됐어요. 마지막으로 ' || who || '이 탔어요. (' || n || '/' || r.seats || '명)'
+              else who || '이 ' || route || ' 택시에 동승했어요. (' || n || '/' || r.seats || '명)' end
+  from public.ride_members m
+  where m.ride_id = r.id and m.user_id <> new.user_id;
+  insert into public.notifications (user_id, ride_id, kind, body)
+  values (new.user_id, r.id, 'request',
+          route || ' 택시에 동승 요청했어요. (' || case when new.party > 1 then '일행 포함 ' || new.party || '명, ' else '' end
+          || n || '/' || r.seats || '명' || case when is_full then ', 모집 완료' else '' end || ')');
+  return new;
+end $$;
+
+create or replace function public.notify_leave() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare r public.rides; n int; who text; route text;
+begin
+  select * into r from public.rides where id = old.ride_id;
+  if not found then return old; end if;                 -- 모집글 삭제로 함께 지워지는 경우는 제외
+  if old.user_id = r.owner then return old; end if;
+  if not exists (select 1 from public.profiles where id = old.user_id) then return old; end if;   -- 탈퇴로 지워지는 경우 제외
+  select coalesce(sum(party), 0) into n from public.ride_members where ride_id = r.id;
+  who := public.member_label(old.user_id, old.party);
+  route := public.ride_label(r);
+  insert into public.notifications (user_id, ride_id, kind, body)
+  select m.user_id, r.id, 'cancel', who || '이 ' || route || ' 동승을 취소했어요. (' || n || '/' || r.seats || '명)'
+  from public.ride_members m where m.ride_id = r.id;
+  insert into public.notifications (user_id, ride_id, kind, body)
+  values (old.user_id, r.id, 'cancel', route || ' 동승 요청을 취소했어요. (' || n || '/' || r.seats || '명)');
+  return old;
+end $$;
+
+create or replace function public.notify_post() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.notifications (user_id, ride_id, kind, body)
+  values (new.owner, new.id, 'post', public.ride_label(new) || ' 모집글을 올렸어요. (' || new.party || '/' || new.seats || '명'
+          || case when new.party > 1 then ', 일행 ' || (new.party - 1) || '명 포함' else '' end || ')');
+  return new;
+end $$;
