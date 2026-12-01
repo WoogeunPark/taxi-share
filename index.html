@@ -163,6 +163,11 @@
   .pick-btns { display: grid; gap: 8px; margin-top: 10px; }
   .pick .btn { margin: 0; height: 48px; font-size: 16px; }
   .pick .link { margin-top: 10px; }
+  .danger-box { background: var(--bad-soft); }
+  .danger-box .sub { display: block; margin-top: 2px; font-size: 13px; color: var(--sub); }
+  .btn.danger-solid { background: var(--bad); color: #fff; }
+  .btn.danger-solid:hover { background: #A52A14; }
+  .link.warn { color: var(--bad); font-weight: 600; }
   .ride.full { background: #FAFAFB; }
   .ride.full time, .ride.full h3 { color: var(--done); }
 </style>
@@ -586,11 +591,16 @@ async function leave(id) {
   await db.from('ride_members').delete().eq('ride_id', id).eq('user_id', me.id);
   load();
 }
-async function remove(id) {
-  if (!confirm('이 모집글을 삭제할까요? 참여한 사람도 함께 빠집니다.')) return;
+// 브라우저 확인 창(confirm)은 앱 안 브라우저(카카오톡 등)에서 막히므로 카드 안에서 한 번 더 확인
+let confirming = null;
+async function remove(id, sure) {
+  if (!sure) { confirming = id; picking = null; return render(); }
+  confirming = null;
   await db.from('rides').delete().eq('id', id);
+  say('모집글을 삭제했어요.', 'ok');
   load();
 }
+function cancelRemove() { confirming = null; render(); }
 
 // ---------- 목록: 위쪽 탭(전체 / 내가 올린 글 / 동승 요청한 글) + 모집 완료 숨기기 ----------
 let filter = 'all';
@@ -637,8 +647,16 @@ async function showNotifs() {
   $('clearBtn').hidden = !items.length;
   if (items.some(n => !n.read)) { await db.from('notifications').update({ read: true }).eq('read', false); setBadge(0); }
 }
+let clearArmed = null;
 async function clearNotifs() {
-  if (!confirm('알림을 모두 지울까요?')) return;
+  if (!clearArmed) {   // 첫 번째 누름: 확인 문구로 바꾸고 4초 안에 한 번 더 누르면 지움
+    $('clearBtn').textContent = '정말 모두 지울까요? 한 번 더 누르세요';
+    $('clearBtn').classList.add('warn');
+    clearArmed = setTimeout(() => { clearArmed = null; $('clearBtn').textContent = '알림 모두 지우기'; $('clearBtn').classList.remove('warn'); }, 4000);
+    return;
+  }
+  clearTimeout(clearArmed); clearArmed = null;
+  $('clearBtn').textContent = '알림 모두 지우기'; $('clearBtn').classList.remove('warn');
   await db.from('notifications').delete().eq('user_id', me.id);
   showNotifs();
 }
@@ -655,7 +673,11 @@ function card(r) {
   const dots = Array.from({ length: r.seats }, (_, k) => `<i class="${k < joined ? 'on' : ''}"></i>`).join('');
   const names = members.map(x => esc(x.member?.name) + (x.party > 1 ? ` 외 ${x.party - 1}명` : '')).join(', ');
   const h = r.host || {};
-  const button = mine ? `<button class="btn danger" onclick="remove(${r.id})">모집글 삭제</button>`
+  const button = mine && confirming === r.id
+      ? `<div class="pick danger-box"><p>이 모집글을 삭제할까요?</p><span class="sub">함께 타기로 한 사람에게도 알림이 가요.</span>
+           <div class="pick-btns"><button class="btn danger-solid" onclick="remove(${r.id}, true)">삭제</button></div>
+           <button class="link" onclick="cancelRemove()">취소</button></div>`
+    : mine ? `<button class="btn danger" onclick="remove(${r.id})">모집글 삭제</button>`
     : inIt ? `<button class="btn ghost" onclick="leave(${r.id})">동승 취소</button>`
     : full ? `<button class="btn" disabled>모집 완료</button>`
     : picking === r.id
