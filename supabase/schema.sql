@@ -124,7 +124,7 @@ begin
   if new.user_id = r.owner then return new; end if;   -- 글 올릴 때 작성자 자동 참여는 알림 없음
   select count(*) into n from public.ride_members where ride_id = new.ride_id;
   select name || ' ' || title into who from public.profiles where id = new.user_id;
-  route := r.from_place || ' → ' || r.to_place || ' ' || to_char(r.depart_at at time zone 'Asia/Seoul', 'HH24:MI');
+  route := r.from_place || ' → ' || r.to_place || ' ' || to_char(r.depart_at at time zone 'Asia/Seoul', 'FMMM/FMDD HH24:MI');
   insert into public.notifications (user_id, ride_id, kind, body)
   select m.user_id, r.id,
          case when n >= r.seats then 'full' else 'join' end,

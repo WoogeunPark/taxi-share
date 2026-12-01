@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>같이탈래 · 택시 동승</title>
+<title>가타부타 · 같이 타, 붙어 타</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2244%22%20height%3D%2244%22%20viewBox%3D%220%200%2044%2044%22%3E%20%3Crect%20width%3D%2244%22%20height%3D%2244%22%20rx%3D%2212%22%20fill%3D%22%232350D8%22/%3E%20%3Cpath%20d%3D%22M15%209.5h14a5%205%200%200%201%205%205v8.5a5%205%200%200%201-5%205h-8l-6%205.5V28a5%205%200%200%201-5-5v-8.5a5%205%200%200%201%205-5z%22%20fill%3D%22%23fff%22/%3E%20%3Cpath%20d%3D%22M20.6%2015.6h2.8v1.6h-2.8z%22%20fill%3D%22%232350D8%22/%3E%20%3Cpath%20d%3D%22M15.6%2021.6l1.3-3.3a1.4%201.4%200%200%201%201.3-.9h7.6a1.4%201.4%200%200%201%201.3.9l1.3%203.3M15%2021.6h14v2.6a.8.8%200%200%201-.8.8H15.8a.8.8%200%200%201-.8-.8z%22%20fill%3D%22none%22%20stroke%3D%22%232350D8%22%20stroke-width%3D%221.6%22%20stroke-linejoin%3D%22round%22/%3E%20%3Ccircle%20cx%3D%2217.6%22%20cy%3D%2223.3%22%20r%3D%22.9%22%20fill%3D%22%232350D8%22/%3E%3Ccircle%20cx%3D%2226.4%22%20cy%3D%2223.3%22%20r%3D%22.9%22%20fill%3D%22%232350D8%22/%3E%20%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
@@ -138,6 +138,13 @@
   .ride { display: grid; grid-template-columns: auto 1fr auto; column-gap: 16px; align-items: start; }
   .ride time { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .ride h3 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
+  .days { display: flex; gap: 8px; margin-top: 10px; }
+  .days button { height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .days button.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+  .days button:focus-visible { outline: 3px solid var(--brand-soft); outline-offset: 2px; }
+  .when { display: flex; flex-direction: column; }
+  .when .day { font-size: 13px; font-weight: 600; color: var(--sub); line-height: 1.2; margin-bottom: 2px; }
+  .when .day.later { color: var(--brand); }
   .ride h3 .arr { color: var(--brand); font-weight: 600; }
   .ride .fare { margin: 0; text-align: right; font-size: 13px; color: var(--sub); line-height: 1.3; }
   .ride .fare b { display: block; font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -163,8 +170,8 @@
   <circle cx="17.6" cy="23.3" r=".9" fill="#2350D8"/><circle cx="26.4" cy="23.3" r=".9" fill="#2350D8"/>
   </svg>
   <div>
-    <h1>같이탈래</h1>
-    <p id="who">같은 방향 동료와 택시비를 나눠요</p>
+    <h1>가타부타</h1>
+    <p id="who">같이 타, 붙어 타 · 택시비는 나눠 내요</p>
   </div>
   <button class="bell" id="bellBtn" hidden onclick="showNotifs()" aria-label="알림">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>
@@ -290,15 +297,23 @@
     </button>
   </div>
   <div class="row" style="margin-top:16px">
-    <div><label for="time">출발 시간 (오늘)</label><input id="time" type="time"></div>
+    <div><label for="date">출발 날짜</label><input id="date" type="date" onchange="markDay()"></div>
+    <div><label for="time">출발 시간</label><input id="time" type="time"></div>
+  </div>
+  <div class="days">
+    <button type="button" id="d0" onclick="setDay(0)">오늘</button>
+    <button type="button" id="d1" onclick="setDay(1)">내일</button>
+    <button type="button" id="d2" onclick="setDay(2)">모레</button>
+  </div>
+  <div class="row" style="margin-top:16px">
     <div>
       <label for="seats">인원 (나 포함)</label>
       <select id="seats" onchange="calc()"><option value="2">2명</option><option value="3">3명</option><option value="4" selected>4명</option></select>
     </div>
-  </div>
-  <div class="field won" style="margin-top:16px">
-    <label for="fare">예상 택시비</label>
-    <input id="fare" type="number" inputmode="numeric" min="0" placeholder="24000" oninput="calc()">
+    <div class="won">
+      <label for="fare">예상 택시비</label>
+      <input id="fare" type="number" inputmode="numeric" min="0" placeholder="24000" oninput="calc()">
+    </div>
   </div>
   <div class="per" id="per" aria-live="polite"></div>
   <button class="btn" id="addBtn" onclick="add()">모집글 올리기</button>
@@ -485,8 +500,24 @@ function showApp() {
   load();
 }
 
+// ---------- 날짜: 오늘부터 30일 안 ----------
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const plusDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+function setDay(n) { $('date').value = ymd(plusDays(n)); markDay(); }
+function markDay() { for (const n of [0, 1, 2]) $('d' + n).classList.toggle('on', $('date').value === ymd(plusDays(n))); }
+function initDate() {
+  $('date').min = ymd(plusDays(0)); $('date').max = ymd(plusDays(30));
+  if (!$('date').value || $('date').value < $('date').min) setDay(0); else markDay();
+}
+// 카드에 보일 날짜: 오늘 / 내일 / 모레 / 12월 3일 (수)
+function dayLabel(d) {
+  const diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(ymd(new Date()) + 'T00:00')) / 86400000);
+  return ['오늘', '내일', '모레'][diff] || `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`;
+}
+
 // 하단 탭: 'list'(모집 중) / 'post'(모집글 올리기)
 function tab(name) {
+  if (name === 'post') initDate();
   for (const t of ['list', 'post']) {
     $('tab-' + t).hidden = t !== name;
     if (t === name) $('nav-' + t).setAttribute('aria-current', 'page'); else $('nav-' + t).removeAttribute('aria-current');
@@ -505,11 +536,11 @@ async function load() {
 }
 
 async function add() {
-  const from = $('from').value.trim(), to = $('to').value.trim(), t = $('time').value;
-  if (!from || !to || !t) return say('출발지, 도착지, 출발 시간을 입력하세요.');
-  const [h, m] = t.split(':');
-  const departAt = new Date(); departAt.setHours(+h, +m, 0, 0);
-  if (departAt < new Date()) return say('이미 지난 시간이에요. 오늘 남은 시간으로 입력하세요.');
+  const from = $('from').value.trim(), to = $('to').value.trim(), day = $('date').value, t = $('time').value;
+  if (!from || !to || !day || !t) return say('출발지, 도착지, 출발 날짜와 시간을 입력하세요.');
+  const departAt = new Date(`${day}T${t}`);   // 이 기기 시간대 기준
+  if (departAt < new Date()) return say('이미 지난 시간이에요. 앞으로의 날짜와 시간으로 입력하세요.');
+  if (departAt > plusDays(31)) return say('30일 안의 날짜로 정해 주세요.');
   $('addBtn').disabled = true;
   const { error } = await db.from('rides').insert({ from_place: from, to_place: to, depart_at: departAt.toISOString(), seats: +$('seats').value, fare: +$('fare').value || 0 });
   $('addBtn').disabled = false;
@@ -592,7 +623,7 @@ function card(r) {
   const members = r.ride_members || [];
   const joined = members.length, full = joined >= r.seats;
   const mine = r.owner === me.id, inIt = members.some(x => x.user_id === me.id);
-  const time = new Date(r.depart_at).toTimeString().slice(0, 5);
+  const dep = new Date(r.depart_at), time = dep.toTimeString().slice(0, 5), day = dayLabel(dep);
   const dots = Array.from({ length: r.seats }, (_, k) => `<i class="${k < joined ? 'on' : ''}"></i>`).join('');
   const names = members.map(x => esc(x.member?.name)).join(', ');
   const h = r.host || {};
@@ -602,7 +633,7 @@ function card(r) {
     : `<button class="btn" onclick="join(${r.id})">동승 요청</button>`;
   return `
   <article class="card ride${full && !inIt ? ' full' : ''}">
-    <time>${time}</time>
+    <div class="when"><span class="day${day === '오늘' ? '' : ' later'}">${day}</span><time>${time}</time></div>
     <h3>${esc(r.from_place)} <span class="arr">→</span> ${esc(r.to_place)}</h3>
     <p class="fare">인당<b>${r.fare ? won(r.fare / r.seats) + '원' : '-'}</b></p>
     <p class="host">모집 <b>${esc(h.name)} ${esc(h.title)}</b> · ${esc(h.company)} ${esc(h.dept)}</p>
@@ -629,7 +660,7 @@ async function route(session) {
   if (channel) { db.removeChannel(channel); channel = null; }
   clearInterval(timer);
   myProfile = null;
-  if (!me) { resetting = false; backToLogin(); show('login'); $('who').textContent = '같은 방향 동료와 택시비를 나눠요'; return; }
+  if (!me) { resetting = false; backToLogin(); show('login'); $('who').textContent = '같이 타, 붙어 타 · 택시비는 나눠 내요'; return; }
   const { data } = await db.from('profiles').select().eq('id', me.id).maybeSingle();
   myProfile = data;
   if (!myProfile) {
