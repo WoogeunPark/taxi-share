@@ -11,13 +11,13 @@ Supabase 대시보드 › Authentication › Emails › Templates 에서 아래 
 ## Subject
 
 ```
-[퇴근길 택시 동승] 인증 코드 {{ .Token }}
+[같이탈래] 인증 코드 {{ .Token }}
 ```
 
 ## Body (Source 탭에 붙여넣기)
 
 ```html
-<h2>퇴근길 택시 동승 인증 코드</h2>
+<h2>같이탈래 인증 코드</h2>
 <p>앱 화면에 아래 코드를 입력하세요. 코드는 1시간 동안 한 번만 쓸 수 있어요.</p>
 <p style="font-size:28px;font-weight:700;letter-spacing:4px">{{ .Token }}</p>
 <p>직접 요청하지 않았다면 이 메일은 무시하세요.</p>
