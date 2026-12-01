@@ -4,12 +4,40 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>가타부타 · 같이 타, 붙어 타</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2044%2044%22%3E%20%3Crect%20width%3D%2244%22%20height%3D%2244%22%20rx%3D%2212%22%20fill%3D%22%2314182B%22/%3E%20%3Ccircle%20cx%3D%2215%22%20cy%3D%2215%22%20r%3D%225.6%22%20fill%3D%22%23FFFFFF%22/%3E%20%3Ccircle%20cx%3D%2229%22%20cy%3D%2215%22%20r%3D%225.6%22%20fill%3D%22%233D6BFF%22/%3E%20%3Ccircle%20cx%3D%2215%22%20cy%3D%2229%22%20r%3D%225.6%22%20fill%3D%22%23FFC531%22/%3E%20%3Ccircle%20cx%3D%2229%22%20cy%3D%2229%22%20r%3D%225.6%22%20fill%3D%22%23FFC531%22/%3E%20%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2044%2044%22%3E%20%3Crect%20x%3D%22.5%22%20y%3D%22.5%22%20width%3D%2243%22%20height%3D%2243%22%20rx%3D%2211.5%22%20fill%3D%22%23FFFFFF%22%20stroke%3D%22%23E3E6EC%22/%3E%20%3Ccircle%20cx%3D%2215%22%20cy%3D%2215%22%20r%3D%225.6%22%20fill%3D%22%2314182B%22/%3E%20%3Ccircle%20cx%3D%2229%22%20cy%3D%2215%22%20r%3D%225.6%22%20fill%3D%22%232350D8%22/%3E%20%3Ccircle%20cx%3D%2215%22%20cy%3D%2229%22%20r%3D%225.6%22%20fill%3D%22%23FFC531%22/%3E%20%3Ccircle%20cx%3D%2229%22%20cy%3D%2229%22%20r%3D%225.6%22%20fill%3D%22%23FFC531%22/%3E%20%3C/svg%3E" media="(prefers-color-scheme: light)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2044%2044%22%3E%20%3Crect%20width%3D%2244%22%20height%3D%2244%22%20rx%3D%2212%22%20fill%3D%22%2314182B%22/%3E%20%3Ccircle%20cx%3D%2215%22%20cy%3D%2215%22%20r%3D%225.6%22%20fill%3D%22%23FFFFFF%22/%3E%20%3Ccircle%20cx%3D%2229%22%20cy%3D%2215%22%20r%3D%225.6%22%20fill%3D%22%233D6BFF%22/%3E%20%3Ccircle%20cx%3D%2215%22%20cy%3D%2229%22%20r%3D%225.6%22%20fill%3D%22%23FFC531%22/%3E%20%3Ccircle%20cx%3D%2229%22%20cy%3D%2229%22%20r%3D%225.6%22%20fill%3D%22%23FFC531%22/%3E%20%3C/svg%3E" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" id="themeColor" content="#F4F5F7">
+<script>
+  // 화면이 그려지기 전에 모드를 정해 깜빡임을 막는다 (자동이면 휴대폰 설정을 따름)
+  (() => { const m = localStorage.getItem('theme') || 'auto';
+    const dark = m === 'dark' || (m === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'; })();
+</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
+  /* 라이트 모드 (기본) */
   :root {
+    color-scheme: light;
     --ink: #121826; --sub: #586174; --line: #E3E6EC; --bg: #F4F5F7; --card: #FFFFFF;
-    --brand: #2350D8; --brand-ink: #FFFFFF; --brand-soft: #E9EEFC; --done: #8A93A3; --bad: #C2341B; --bad-soft: #FCEDEA;
+    --brand: #2350D8; --brand-solid: #2350D8; --brand-hover: #1C44BE; --seg-on: #FFFFFF; --brand-ink: #FFFFFF; --brand-soft: #E9EEFC; --brand-line: #C9D5F7;
+    --done: #8A93A3; --muted-bg: #E7E9EE; --full-bg: #FAFAFB; --dot-line: #B9C0CC; --placeholder: #7A8394;
+    --bad: #C2341B; --bad-solid: #C2341B; --bad-hover: #A52A14; --bad-soft: #FCEDEA; --bad-line: #F0C8C0;
+    --warn-bg: #FFF7E6; --warn-line: #F2D9A6; --shadow: rgba(18,24,38,.12);
+    --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23586174' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+    /* 로고: 흰 바탕 · 운전석 남색 · 조수석 파랑 · 뒷자리 노랑 */
+    --logo-bg: #FFFFFF; --logo-line: #E3E6EC; --logo-driver: #14182B; --logo-front: #2350D8; --logo-back: #FFC531;
+  }
+  /* 다크 모드 */
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --ink: #E9ECF2; --sub: #9AA3B5; --line: #2A3142; --bg: #0E121C; --card: #171C28;
+    --brand: #4C7DFF; --brand-solid: #3563F0; --brand-hover: #4472FF; --seg-on: #343D58; --brand-ink: #FFFFFF; --brand-soft: #1C2747; --brand-line: #2F4170;
+    --done: #6E7689; --muted-bg: #232A3A; --full-bg: #131824; --dot-line: #4A5368; --placeholder: #6E7689;
+    --bad: #FF7A66; --bad-solid: #D9452F; --bad-hover: #E5573F; --bad-soft: #3A1F1C; --bad-line: #5C2E28;
+    --warn-bg: #2E2614; --warn-line: #5A4620; --shadow: rgba(0,0,0,.4);
+    --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239AA3B5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+    /* 로고: 남색 바탕 · 운전석 흰색 · 조수석 파랑 · 뒷자리 노랑 */
+    --logo-bg: #14182B; --logo-line: #2F3850; --logo-driver: #FFFFFF; --logo-front: #3D6BFF; --logo-back: #FFC531;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -22,6 +50,8 @@
   main { max-width: 480px; margin: 0 auto; }
   header { display: flex; align-items: center; gap: 10px; height: 44px; margin: 4px 0 20px; }
   header > svg { flex: none; width: 44px; height: 44px; }
+  .lg-bg { fill: var(--logo-bg); stroke: var(--logo-line); }
+  .lg-driver { fill: var(--logo-driver); } .lg-front { fill: var(--logo-front); } .lg-back { fill: var(--logo-back); }
   header > div { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
   h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
   /* 이름·회사·부서는 한 줄로, 넘치면 … 으로 줄인다 */
@@ -38,8 +68,8 @@
     width: 100%; height: 52px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px;
     background: var(--card); color: var(--ink); font: inherit; font-size: 17px; appearance: none;
   }
-  select { background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23586174' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 16px center; }
-  input::placeholder { color: #7A8394; }
+  select { background: var(--card) var(--arrow) no-repeat right 16px center; }
+  input::placeholder { color: var(--placeholder); }
   input:focus-visible, select:focus-visible { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
   .won { position: relative; }
   .won input { padding-right: 40px; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
@@ -72,15 +102,15 @@
 
   .btn {
     display: block; width: 100%; height: 56px; margin-top: 20px; border: 0; border-radius: 14px;
-    background: var(--brand); color: var(--brand-ink); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
+    background: var(--brand-solid); color: var(--brand-ink); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
     transition: transform .12s cubic-bezier(.2,.8,.2,1), background .15s;
   }
-  .btn:hover { background: #1C44BE; }
+  .btn:hover { background: var(--brand-hover); }
   .btn:active { transform: scale(.98); }
-  .btn:disabled { background: #E7E9EE; color: var(--done); cursor: default; transform: none; }
+  .btn:disabled { background: var(--muted-bg); color: var(--done); cursor: default; transform: none; }
   .btn.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
   .btn.ghost:hover { border-color: var(--sub); }
-  .btn.danger { background: var(--card); color: var(--bad); border: 1px solid #F0C8C0; }
+  .btn.danger { background: var(--card); color: var(--bad); border: 1px solid var(--bad-line); }
   .link { margin: 14px auto 0; display: block; border: 0; background: none; color: var(--sub); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .join-box { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); text-align: center; }
   .join-box p { margin: 0; font-size: 14px; color: var(--sub); }
@@ -116,10 +146,10 @@
   /* 종 아이콘 + 안 읽은 알림 수 */
   .bell { position: relative; flex: none; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
   .bell:focus-visible { outline: 3px solid var(--brand-soft); outline-offset: 2px; }
-  .badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+  .badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--bad-solid); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
   .nlist { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 8px; }
   .nlist li { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font-size: 15px; }
-  .nlist li.new { background: var(--brand-soft); border-color: #C9D5F7; }
+  .nlist li.new { background: var(--brand-soft); border-color: var(--brand-line); }
   .nlist li.full b { color: var(--brand); }
   .nlist li.cancel b, .nlist li.delete b { color: var(--bad); }
   .nlist li.post b, .nlist li.request b { color: var(--sub); }
@@ -134,12 +164,13 @@
   .range { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; margin: 8px 0 14px; }
   .range input { height: 44px; padding: 0 12px; font-size: 15px; min-width: 0; }
   .range span { color: var(--sub); }
+  .mode-label { margin: 24px 4px 8px; font-size: 14px; font-weight: 600; color: var(--sub); }
   .link.reset { margin: -6px 4px 12px auto; }
 
   /* 목록 위 탭 (전체 / 내가 올린 글 / 동승 요청한 글) */
-  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: #E7E9EE; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: var(--muted-bg); }
   .seg button { height: 40px; border: 0; border-radius: 9px; background: none; color: var(--sub); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-  .seg button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(18,24,38,.12); }
+  .seg button[aria-selected="true"] { background: var(--seg-on); color: var(--ink); box-shadow: 0 1px 3px var(--shadow); }
   .seg span { font-variant-numeric: tabular-nums; color: var(--done); font-weight: 500; }
   .seg button[aria-selected="true"] span { color: var(--brand); }
   .seg button:focus-visible { outline: 3px solid var(--brand-soft); outline-offset: 1px; }
@@ -151,7 +182,7 @@
   .ride { display: grid; grid-template-columns: auto 1fr auto; column-gap: 16px; align-items: start; }
   .ride time { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .ride h3 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
-  .similar { margin-top: 20px; padding: 16px; border-radius: 14px; background: #FFF7E6; border: 1px solid #F2D9A6; }
+  .similar { margin-top: 20px; padding: 16px; border-radius: 14px; background: var(--warn-bg); border: 1px solid var(--warn-line); }
   .sim-t { margin: 0; font-size: 16px; font-weight: 700; }
   .sim-s { margin: 4px 0 12px; font-size: 14px; color: var(--sub); }
   .similar ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -174,7 +205,7 @@
   .ride .host { grid-column: 1 / -1; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; color: var(--sub); }
   .ride .host b { color: var(--ink); font-weight: 600; }
   .seats { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 14px; color: var(--sub); }
-  .seats i { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 1.5px solid #B9C0CC; }
+  .seats i { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 1.5px solid var(--dot-line); }
   .seats i.on { background: var(--brand); border-color: var(--brand); }
   .seats span { margin-left: 6px; font-variant-numeric: tabular-nums; }
   .ride .btn { grid-column: 1 / -1; margin-top: 14px; height: 52px; }
@@ -186,22 +217,20 @@
   .pick .link { margin-top: 10px; }
   .danger-box { background: var(--bad-soft); }
   .danger-box .sub { display: block; margin-top: 2px; font-size: 13px; color: var(--sub); }
-  .btn.danger-solid { background: var(--bad); color: #fff; }
-  .btn.danger-solid:hover { background: #A52A14; }
+  .btn.danger-solid { background: var(--bad-solid); color: #fff; }
+  .btn.danger-solid:hover { background: var(--bad-hover); }
   .link.warn { color: var(--bad); font-weight: 600; }
-  .ride.full { background: #FAFAFB; }
+  .ride.full { background: var(--full-bg); }
   .ride.full time, .ride.full h3 { color: var(--done); }
 </style>
 </head>
 <body>
 <main>
 <header>
-  <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><!-- 위에서 본 택시 좌석: 운전석(흰) 조수석(파랑) 뒷자리(노랑) -->
-  <rect width="44" height="44" rx="12" fill="#14182B"/>
-  <circle cx="15" cy="15" r="5.6" fill="#FFFFFF"/>
-  <circle cx="29" cy="15" r="5.6" fill="#3D6BFF"/>
-  <circle cx="15" cy="29" r="5.6" fill="#FFC531"/>
-  <circle cx="29" cy="29" r="5.6" fill="#FFC531"/>
+  <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><!-- 위에서 본 택시 좌석: 운전석 · 조수석 · 뒷자리 2 (색은 모드별) -->
+    <rect x=".5" y=".5" width="43" height="43" rx="11.5" class="lg-bg"/>
+    <circle cx="15" cy="15" r="5.6" class="lg-driver"/><circle cx="29" cy="15" r="5.6" class="lg-front"/>
+    <circle cx="15" cy="29" r="5.6" class="lg-back"/><circle cx="29" cy="29" r="5.6" class="lg-back"/>
   </svg>
   <div>
     <h1>가타부타</h1>
@@ -275,7 +304,13 @@
   <datalist id="titles"><option>사원</option><option>선임</option><option>책임</option><option>수석</option><option>매니저</option><option>대리</option><option>과장</option><option>차장</option><option>부장</option></datalist>
   <button class="btn" id="saveBtn" onclick="saveProfile()">저장</button>
   <div id="profileMore" hidden>
-    <button class="btn ghost" style="margin-top:10px" onclick="showApp()">닫기</button>
+    <p class="mode-label">화면 모드</p>
+    <div class="seg" id="themeSeg" role="tablist" aria-label="화면 모드">
+      <button role="tab" data-mode="auto" onclick="setTheme('auto')">자동</button>
+      <button role="tab" data-mode="light" onclick="setTheme('light')">라이트</button>
+      <button role="tab" data-mode="dark" onclick="setTheme('dark')">다크</button>
+    </div>
+    <button class="btn ghost" style="margin-top:20px" onclick="showApp()">닫기</button>
     <div class="links">
       <button class="link" onclick="showNewPw()">비밀번호 바꾸기</button>
       <button class="link" onclick="logout()">로그아웃</button>
@@ -486,6 +521,19 @@ function authError(e) {
 }
 
 async function logout() { await db.auth.signOut(); }
+
+// ---------- 화면 모드: 자동(휴대폰 설정) / 라이트 / 다크 ----------
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const m = localStorage.getItem('theme') || 'auto';
+  const dark = m === 'dark' || (m === 'auto' && darkQuery.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('themeColor').content = dark ? '#0E121C' : '#F4F5F7';   // 휴대폰 주소창 색
+  document.querySelectorAll('#themeSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
+}
+function setTheme(m) { localStorage.setItem('theme', m); applyTheme(); }
+darkQuery.addEventListener('change', applyTheme);   // 자동일 때 휴대폰 설정이 바뀌면 따라감
+applyTheme();
 
 // ---------- 회원 정보: 가입 마무리(아이디·비밀번호 포함) / 수정 ----------
 function showProfile(kind) {
