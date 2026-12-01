@@ -300,3 +300,28 @@ alter table public.rides        drop constraint if exists rides_party_lt_seats;
 alter table public.rides        add constraint rides_party_check check (party = 1);
 alter table public.ride_members drop constraint if exists ride_members_party_check;
 alter table public.ride_members add constraint ride_members_party_check check (party = 1);
+
+-- 10) 다른 사람의 아이디는 안 보이게: 아이디 목록 + 아이디→메일 조회로 회원 메일을 모으는 걸 막는다
+revoke select on public.profiles from anon, authenticated;
+grant select (id, name, company, dept, title, updated_at) on public.profiles to authenticated;
+-- 내 정보(아이디 포함)는 이 함수로만 읽는다
+create or replace function public.my_profile() returns public.profiles
+language sql stable security definer set search_path = '' as $$
+  select * from public.profiles where id = auth.uid()
+$$;
+revoke all on function public.my_profile() from public;
+grant execute on function public.my_profile() to authenticated;
+
+-- 11) 개인정보 수집·이용 동의 시각
+alter table public.profiles add column if not exists agreed_at timestamptz;
+
+-- 12) 만나는 곳 · 메모 (선택, 60자)
+alter table public.rides add column if not exists note text check (length(note) <= 60);
+
+-- 13) 회원 탈퇴: 본인 계정 삭제 (내 모집글·동승 기록·알림도 함께 지워진다)
+create or replace function public.delete_me() returns void
+language sql security definer set search_path = '' as $$
+  delete from auth.users where id = auth.uid()
+$$;
+revoke all on function public.delete_me() from public;
+grant execute on function public.delete_me() to authenticated;
