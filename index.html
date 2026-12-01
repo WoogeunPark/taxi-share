@@ -111,10 +111,28 @@
   .tabbar button[aria-current="page"] { color: var(--brand); }
   .tabbar button:focus-visible { outline: 3px solid var(--brand-soft); outline-offset: -3px; }
 
+  /* 종 아이콘 + 안 읽은 알림 수 */
+  .bell { position: relative; flex: none; width: 40px; height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+  .bell:focus-visible { outline: 3px solid var(--brand-soft); outline-offset: 2px; }
+  .badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+  .nlist { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 8px; }
+  .nlist li { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font-size: 15px; }
+  .nlist li.new { background: var(--brand-soft); border-color: #C9D5F7; }
+  .nlist li.full b { color: var(--brand); }
+  .nlist time { display: block; margin-top: 4px; font-size: 13px; color: var(--sub); }
+  .nlist .none { text-align: center; color: var(--sub); border-style: dashed; padding: 24px; }
+
+  /* 목록 위 탭 (전체 / 내가 올린 글 / 동승 요청한 글) */
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: #E7E9EE; }
+  .seg button { height: 40px; border: 0; border-radius: 9px; background: none; color: var(--sub); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .seg button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(18,24,38,.12); }
+  .seg span { font-variant-numeric: tabular-nums; color: var(--done); font-weight: 500; }
+  .seg button[aria-selected="true"] span { color: var(--brand); }
+  .seg button:focus-visible { outline: 3px solid var(--brand-soft); outline-offset: 1px; }
+  .check { display: flex; align-items: center; gap: 8px; margin: 14px 4px 16px; font-size: 15px; font-weight: 500; color: var(--ink); cursor: pointer; }
+  .check input { width: 20px; height: 20px; margin: 0; padding: 0; border: 0; accent-color: var(--brand); appearance: auto; }
+
   #list { display: grid; gap: 28px; }
-  .group { display: grid; gap: 12px; }
-  .gh { margin: 0 4px; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--sub); }
-  .gh span { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: #E7E9EE; color: var(--ink); font-size: 13px; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums; }
   .empty { margin: 0; padding: 28px 20px; border: 1px dashed var(--line); border-radius: 16px; color: var(--sub); text-align: center; font-size: 15px; }
   .ride { display: grid; grid-template-columns: auto 1fr auto; column-gap: 16px; align-items: start; }
   .ride time { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -145,6 +163,10 @@
     <h1>퇴근길 택시 동승</h1>
     <p id="who">같은 방향 동료와 택시비를 나눠요</p>
   </div>
+  <button class="bell" id="bellBtn" hidden onclick="showNotifs()" aria-label="알림">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>
+    <span class="badge" id="badge" hidden></span>
+  </button>
   <button class="chip-btn" id="meBtn" hidden onclick="showProfile('edit')">내 정보</button>
 </header>
 
@@ -227,10 +249,25 @@
   <button class="link" onclick="showApp()">나중에 하기</button>
 </section>
 
-<!-- 4. 앱: 하단 탭으로 '모집 중'과 '모집글 올리기'를 오간다 -->
+<!-- 4. 알림 모음 -->
+<section class="card" id="notifs" hidden>
+  <h2>알림</h2>
+  <p class="hint">내가 올린 글과 동승한 글에 사람이 타거나 모집이 끝나면 여기 쌓여요.</p>
+  <ul class="nlist" id="nlist"></ul>
+  <button class="btn ghost" onclick="showApp()">닫기</button>
+  <button class="link" id="clearBtn" onclick="clearNotifs()">알림 모두 지우기</button>
+</section>
+
+<!-- 5. 앱: 하단 탭으로 '모집 중'과 '모집글 올리기'를 오간다 -->
 <div id="app" hidden>
 <div id="tab-list">
   <h2 style="margin-top:0">모집 중인 택시</h2>
+  <div class="seg" role="tablist" aria-label="목록 보기">
+    <button role="tab" id="f-all" onclick="setFilter('all')">전체 <span id="c-all"></span></button>
+    <button role="tab" id="f-mine" onclick="setFilter('mine')">내가 올린 글 <span id="c-mine"></span></button>
+    <button role="tab" id="f-joined" onclick="setFilter('joined')">동승 요청한 글 <span id="c-joined"></span></button>
+  </div>
+  <label class="check"><input type="checkbox" id="hideFull" onchange="toggleHideFull()"> 모집 완료된 글 숨기기</label>
   <div id="list"></div>
 </div>
 
@@ -293,7 +330,11 @@ let me = null, myProfile = null, rides = [], channel = null, timer = null;
 let mode = 'signup', sentEmail = '', resetting = false;   // 메일 인증 용도: 회원가입 / 비밀번호 찾기
 
 function say(text, kind = 'bad') { $('msg').textContent = text; $('msg').className = 'msg ' + kind; }
-function show(id) { for (const s of ['login', 'profile', 'newpw', 'app']) $(s).hidden = s !== id; $('meBtn').hidden = id !== 'app'; say(''); }
+function show(id) {
+  for (const s of ['login', 'profile', 'newpw', 'notifs', 'app']) $(s).hidden = s !== id;
+  $('meBtn').hidden = $('bellBtn').hidden = id !== 'app';
+  say('');
+}
 
 // ---------- 로그인: 아이디 + 비밀번호 ----------
 const okId = v => /^[a-z0-9_.]{4,20}$/.test(v);
@@ -490,21 +531,58 @@ async function remove(id) {
   load();
 }
 
-// 목록을 세 묶음으로: 내가 올린 글 / 동승 요청한 글 / 다른 모집글
+// ---------- 목록: 위쪽 탭(전체 / 내가 올린 글 / 동승 요청한 글) + 모집 완료 숨기기 ----------
+let filter = 'all';
+$('hideFull').checked = localStorage.getItem('hideFull') === '1';   // 체크 상태는 이 기기에 기억
+function setFilter(f) { filter = f; render(); }
+function toggleHideFull() { localStorage.setItem('hideFull', $('hideFull').checked ? '1' : '0'); render(); }
+
 function render() {
-  const isIn = r => (r.ride_members || []).some(x => x.user_id === me.id);
-  const groups = [
-    ['내가 올린 모집글', rides.filter(r => r.owner === me.id)],
-    ['동승 요청한 모집글', rides.filter(r => r.owner !== me.id && isIn(r))],
-    ['다른 모집글', rides.filter(r => r.owner !== me.id && !isIn(r))],
-  ];
-  $('list').innerHTML = groups.map(([title, list], i) => {
-    if (!list.length && i < 2) return '';   // 내 글·요청한 글이 없으면 묶음째 숨김
-    return `<section class="group">
-      <h3 class="gh">${title}<span>${list.length}</span></h3>
-      ${list.length ? list.map(card).join('') : '<p class="empty">지금 탈 수 있는 모집글이 없어요. 아래 ‘모집글 올리기’에서 새로 올려 보세요.</p>'}
-    </section>`;
-  }).join('');
+  const isIn = r => r.owner !== me.id && (r.ride_members || []).some(x => x.user_id === me.id);
+  const isFull = r => (r.ride_members || []).length >= r.seats;
+  const sets = { all: rides, mine: rides.filter(r => r.owner === me.id), joined: rides.filter(isIn) };
+  for (const f in sets) {
+    $('c-' + f).textContent = sets[f].length;
+    $('f-' + f).setAttribute('aria-selected', f === filter);
+  }
+  const all = sets[filter], hide = $('hideFull').checked;
+  const list = hide ? all.filter(r => !isFull(r)) : all;
+  const hidden = all.length - list.length;
+  const empty = { all: '지금 모집 중인 택시가 없어요. 아래 ‘모집글 올리기’에서 새로 올려 보세요.', mine: '내가 올린 모집글이 없어요.', joined: '동승 요청한 모집글이 없어요.' }[filter];
+  $('list').innerHTML = list.length
+    ? list.map(card).join('') + (hidden ? `<p class="empty">모집 완료된 글 ${hidden}개를 숨겼어요.</p>` : '')
+    : `<p class="empty">${hidden ? `모집 완료된 글 ${hidden}개만 있어요. 위의 ‘모집 완료된 글 숨기기’를 끄면 보여요.` : empty}</p>`;
+}
+
+// ---------- 알림: 종 아이콘에 안 읽은 수, 누르면 모아 보기 ----------
+let unread = 0;
+function setBadge(n) { unread = n; $('badge').hidden = !n; $('badge').textContent = n > 99 ? '99+' : n; $('bellBtn').setAttribute('aria-label', n ? `알림 ${n}개 안 읽음` : '알림'); }
+async function loadUnread() {
+  const { data } = await db.from('notifications').select('id').eq('read', false);
+  setBadge((data || []).length);
+}
+function ago(t) {
+  const m = Math.round((Date.now() - new Date(t)) / 60000);
+  return m < 1 ? '방금' : m < 60 ? m + '분 전' : m < 1440 ? Math.floor(m / 60) + '시간 전' : Math.floor(m / 1440) + '일 전';
+}
+async function showNotifs() {
+  show('notifs');
+  const { data } = await db.from('notifications').select('id, kind, body, read, created_at').order('created_at', { ascending: false }).limit(50);
+  const items = data || [];
+  $('nlist').innerHTML = items.length
+    ? items.map(n => `<li class="${n.read ? '' : 'new'} ${n.kind}">${n.kind === 'full' ? '<b>모집 완료</b> · ' : ''}${esc(n.body)}<time>${ago(n.created_at)}</time></li>`).join('')
+    : '<li class="none">아직 알림이 없어요.</li>';
+  $('clearBtn').hidden = !items.length;
+  if (items.some(n => !n.read)) { await db.from('notifications').update({ read: true }).eq('read', false); setBadge(0); }
+}
+async function clearNotifs() {
+  if (!confirm('알림을 모두 지울까요?')) return;
+  await db.from('notifications').delete().eq('user_id', me.id);
+  showNotifs();
+}
+function onNotif({ new: n }) {   // 새 알림이 오면 숫자를 올리고 화면 위에 잠깐 보여준다
+  setBadge(unread + 1);
+  say((n.kind === 'full' ? '모집 완료 · ' : '') + n.body, 'ok');
 }
 
 function card(r) {
@@ -537,7 +615,9 @@ function startLive() {
   channel = db.channel('rides')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'rides' }, load)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'ride_members' }, load)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${me.id}` }, onNotif)
     .subscribe();
+  loadUnread();
   timer = setInterval(load, 60000);
 }
 

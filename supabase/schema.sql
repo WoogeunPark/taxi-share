@@ -1,5 +1,6 @@
 -- 택시 동승 앱 DB 구조 (Supabase SQL Editor에서 한 번 실행)
 -- 이전 데모용 rides 테이블은 지우고 새로 만든다.
+drop table if exists public.notifications cascade;
 drop table if exists public.ride_members cascade;
 drop table if exists public.rides cascade;
 drop table if exists public.profiles cascade;
@@ -97,5 +98,46 @@ create policy "회원끼리 조회" on public.ride_members for select to authent
 create policy "나만 참여"     on public.ride_members for insert to authenticated with check (user_id = (select auth.uid()));
 create policy "나만 취소"     on public.ride_members for delete to authenticated using (user_id = (select auth.uid()));
 
--- 6) 새 글·참여가 새로고침 없이 바로 보이게 (Realtime)
-alter publication supabase_realtime add table public.rides, public.ride_members;
+-- 6) 알림: 내 글·동승한 글에 인원이 늘거나 모집이 완료되면 쌓인다
+create table if not exists public.notifications (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references public.profiles on delete cascade,
+  ride_id    bigint references public.rides on delete cascade,
+  kind       text not null check (kind in ('join', 'full')),
+  body       text not null,
+  read       boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists notifications_user_idx on public.notifications (user_id, created_at desc);
+
+alter table public.notifications enable row level security;
+create policy "내 알림 조회" on public.notifications for select to authenticated using (user_id = (select auth.uid()));
+create policy "내 알림 읽음" on public.notifications for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "내 알림 삭제" on public.notifications for delete to authenticated using (user_id = (select auth.uid()));
+-- 등록 정책은 없음: 아래 트리거만 알림을 만들 수 있다
+
+create or replace function public.notify_join() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare r record; n int; who text; route text;
+begin
+  select * into r from public.rides where id = new.ride_id;
+  if new.user_id = r.owner then return new; end if;   -- 글 올릴 때 작성자 자동 참여는 알림 없음
+  select count(*) into n from public.ride_members where ride_id = new.ride_id;
+  select name || ' ' || title into who from public.profiles where id = new.user_id;
+  route := r.from_place || ' → ' || r.to_place || ' ' || to_char(r.depart_at at time zone 'Asia/Seoul', 'HH24:MI');
+  insert into public.notifications (user_id, ride_id, kind, body)
+  select m.user_id, r.id,
+         case when n >= r.seats then 'full' else 'join' end,
+         case when n >= r.seats then route || ' 모집이 완료됐어요. 마지막으로 ' || who || '님이 탔어요. (' || n || '/' || r.seats || '명)'
+              else who || '님이 ' || route || ' 택시에 동승했어요. (' || n || '/' || r.seats || '명)' end
+  from public.ride_members m
+  where m.ride_id = r.id and m.user_id <> new.user_id;   -- 작성자와 기존 동승자에게 (본인 제외)
+  return new;
+end $$;
+drop trigger if exists notify_join on public.ride_members;
+create trigger notify_join after insert on public.ride_members
+  for each row execute function public.notify_join();
+
+
+-- 7) 새 글·참여·알림이 새로고침 없이 바로 보이게 (Realtime)
+alter publication supabase_realtime add table public.rides, public.ride_members, public.notifications;
