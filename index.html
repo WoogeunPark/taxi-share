@@ -8,21 +8,25 @@
 <style>
   :root {
     --ink: #121826; --sub: #586174; --line: #E3E6EC; --bg: #F4F5F7; --card: #FFFFFF;
-    --brand: #2350D8; --brand-ink: #FFFFFF; --brand-soft: #E9EEFC; --done: #8A93A3;
+    --brand: #2350D8; --brand-ink: #FFFFFF; --brand-soft: #E9EEFC; --done: #8A93A3; --bad: #C2341B; --bad-soft: #FCEDEA;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   ::selection { background: var(--brand-soft); color: var(--ink); }
   body {
-    margin: 0; padding: 20px 16px 32px; background: var(--bg); color: var(--ink);
+    margin: 0; padding: 20px 16px 40px; background: var(--bg); color: var(--ink);
     font-family: 'Pretendard Variable', -apple-system, sans-serif; font-size: 16px; line-height: 1.5;
     caret-color: var(--brand); word-break: keep-all;
   }
   main { max-width: 480px; margin: 0 auto; }
   header { display: flex; align-items: center; gap: 12px; margin: 4px 4px 20px; }
   header svg { flex: none; }
+  header > div { flex: 1; min-width: 0; }
   h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; }
   header p { margin: 2px 0 0; font-size: 14px; color: var(--sub); }
   h2 { margin: 28px 4px 12px; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+  .card > h2:first-child, .card > div > h2:first-child { margin: 0 0 6px; }
+  .hint { margin: 0 0 16px; font-size: 14px; color: var(--sub); }
 
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
   .field + .field, .row + .field, .field + .row { margin-top: 16px; }
@@ -39,14 +43,23 @@
   .won input { padding-right: 40px; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
   .won input::-webkit-inner-spin-button, .won input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   .won::after { content: '원'; position: absolute; right: 14px; bottom: 14px; color: var(--sub); font-size: 16px; }
+  #code { font-size: 24px; letter-spacing: 0.2em; text-align: center; font-variant-numeric: tabular-nums; }
 
-  .quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .quick button {
-    height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px;
+  .routes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .routes button {
+    height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px;
     background: var(--card); color: var(--ink); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer;
     transition: background .15s, border-color .15s, color .15s;
   }
-  .quick button.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+  .routes button.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+  .fromto { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; row-gap: 16px; }
+  .fromto .field { grid-column: 1; margin: 0; }
+  .swap {
+    grid-column: 2; grid-row: 1 / 3; align-self: center; width: 44px; height: 44px; margin-top: 26px;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--sub); cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .swap:hover { color: var(--brand); border-color: var(--brand); }
 
   .per {
     display: flex; justify-content: space-between; align-items: baseline; margin-top: 16px; padding: 14px 16px;
@@ -62,12 +75,22 @@
   }
   .btn:hover { background: #1C44BE; }
   .btn:active { transform: scale(.98); }
-  .btn:focus-visible, .quick button:focus-visible { outline: 3px solid var(--brand-soft); outline-offset: 2px; }
   .btn:disabled { background: #E7E9EE; color: var(--done); cursor: default; transform: none; }
+  .btn.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+  .btn.ghost:hover { border-color: var(--sub); }
+  .btn.danger { background: var(--card); color: var(--bad); border: 1px solid #F0C8C0; }
+  .link { margin: 14px auto 0; display: block; border: 0; background: none; color: var(--sub); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .chip-btn { height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; flex: none; }
+  .btn:focus-visible, .routes button:focus-visible, .swap:focus-visible, .chip-btn:focus-visible, .link:focus-visible { outline: 3px solid var(--brand-soft); outline-offset: 2px; }
+
+  .msg { margin: 0 0 16px; padding: 12px 16px; border-radius: 12px; font-size: 15px; }
+  .msg:empty { display: none; }
+  .msg.bad { background: var(--bad-soft); color: var(--bad); }
+  .msg.ok { background: var(--brand-soft); color: var(--brand); }
 
   #list { display: grid; gap: 12px; }
   #list:empty::before {
-    content: '아직 모집 중인 택시가 없어요. 첫 모집글을 올려 보세요.';
+    content: '지금 모집 중인 택시가 없어요. 첫 모집글을 올려 보세요.';
     display: block; padding: 28px 20px; border: 1px dashed var(--line); border-radius: 16px; color: var(--sub); text-align: center; font-size: 15px;
   }
   .ride { display: grid; grid-template-columns: auto 1fr auto; column-gap: 16px; align-items: start; }
@@ -76,8 +99,10 @@
   .ride .from { margin: 2px 0 0; font-size: 14px; color: var(--sub); }
   .ride .fare { margin: 0; text-align: right; font-size: 13px; color: var(--sub); line-height: 1.3; }
   .ride .fare b { display: block; font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .seats { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin-top: 16px; font-size: 14px; color: var(--sub); }
-  .seats i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #B9C0CC; }
+  .ride .host { grid-column: 1 / -1; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; color: var(--sub); }
+  .ride .host b { color: var(--ink); font-weight: 600; }
+  .seats { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 14px; color: var(--sub); }
+  .seats i { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 1.5px solid #B9C0CC; }
   .seats i.on { background: var(--brand); border-color: var(--brand); }
   .seats span { margin-left: 6px; font-variant-numeric: tabular-nums; }
   .ride .btn { grid-column: 1 / -1; margin-top: 14px; height: 52px; }
@@ -95,46 +120,90 @@
   </svg>
   <div>
     <h1>퇴근길 택시 동승</h1>
-    <p>같은 방향 동료와 택시비를 나눠요</p>
+    <p id="who">같은 방향 동료와 택시비를 나눠요</p>
   </div>
+  <button class="chip-btn" id="meBtn" hidden onclick="showProfile(true)">내 정보</button>
 </header>
 
+<p class="msg" id="msg" role="status" aria-live="polite"></p>
+
+<!-- 1. 로그인: hd.com 메일로 받은 코드 입력 -->
+<section class="card" id="login" hidden>
+  <div id="step1">
+    <h2>회사 메일로 시작하기</h2>
+    <p class="hint">hd.com 메일로 인증 코드를 보내 드려요.</p>
+    <div class="field">
+      <label for="email">회사 메일</label>
+      <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="이름@hd.com">
+    </div>
+    <button class="btn" id="sendBtn" onclick="sendCode()">인증 코드 받기</button>
+  </div>
+  <div id="step2" hidden>
+    <h2>메일로 받은 코드 입력</h2>
+    <p class="hint"><b id="sentTo"></b>(으)로 보낸 숫자 코드를 입력하세요.</p>
+    <div class="field">
+      <label for="code">인증 코드</label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="숫자 코드">
+    </div>
+    <button class="btn" id="verifyBtn" onclick="verifyCode()">확인</button>
+    <button class="link" onclick="backToEmail()">다른 메일로 받기 / 코드 다시 받기</button>
+  </div>
+</section>
+
+<!-- 2. 회원 정보: 처음 한 번 필수, 이후 언제든 수정 -->
+<section class="card" id="profile" hidden>
+  <h2 id="profileTitle">내 정보</h2>
+  <p class="hint" id="profileHint">동승자에게 보이는 정보예요.</p>
+  <div class="field"><label for="pName">이름</label><input id="pName" maxlength="20" autocomplete="name" placeholder="홍길동"></div>
+  <div class="field"><label for="pCompany">회사</label><input id="pCompany" maxlength="40" list="companies" placeholder="예: HD현대일렉트릭"></div>
+  <div class="row" style="margin-top:16px">
+    <div><label for="pDept">부서</label><input id="pDept" maxlength="40" placeholder="예: 생산기술팀"></div>
+    <div><label for="pTitle">직급</label><input id="pTitle" maxlength="20" list="titles" placeholder="예: 책임"></div>
+  </div>
+  <datalist id="companies"><option>HD현대</option><option>HD현대일렉트릭</option><option>HD현대중공업</option><option>HD한국조선해양</option><option>HD현대건설기계</option><option>HD현대오일뱅크</option></datalist>
+  <datalist id="titles"><option>사원</option><option>선임</option><option>책임</option><option>수석</option><option>매니저</option><option>대리</option><option>과장</option><option>차장</option><option>부장</option></datalist>
+  <button class="btn" id="saveBtn" onclick="saveProfile()">저장</button>
+  <div id="profileMore" hidden>
+    <button class="btn ghost" style="margin-top:10px" onclick="showApp()">닫기</button>
+    <button class="link" onclick="logout()">로그아웃</button>
+  </div>
+</section>
+
+<!-- 3. 모집글 올리기 + 목록 -->
+<div id="app" hidden>
 <section class="card" aria-labelledby="new-ride">
-  <h2 id="new-ride" style="margin:0 0 16px">모집글 올리기</h2>
-  <div class="field">
-    <label for="from">출발지</label>
-    <input id="from" value="회사 정문">
+  <h2 id="new-ride" style="margin:0 0 12px">모집글 올리기</h2>
+  <div class="routes" aria-label="자주 가는 노선">
+    <button type="button" onclick="setRoute(this, 'GRC', '정자역')">GRC ↔ 정자역</button>
+    <button type="button" onclick="setRoute(this, 'GRC', '수내역')">GRC ↔ 수내역</button>
+    <button type="button" onclick="setRoute(this, 'GRC', '수서역')">GRC ↔ 수서역</button>
+    <button type="button" onclick="setRoute(this, '울산역', 'HD현대일렉트릭 일산문')">울산역 ↔ 일산문</button>
   </div>
-  <div class="field">
-    <label for="to">도착지</label>
-    <input id="to" placeholder="예: 강남역">
-    <div class="quick" aria-label="자주 가는 도착지">
-      <button type="button" onclick="setTo('강남역', this)">강남역</button>
-      <button type="button" onclick="setTo('판교역', this)">판교역</button>
-      <button type="button" onclick="setTo('수원역', this)">수원역</button>
-      <button type="button" onclick="setTo('사당역', this)">사당역</button>
-    </div>
+  <div class="fromto">
+    <div class="field"><label for="from">출발지</label><input id="from" maxlength="40" placeholder="직접 입력"></div>
+    <div class="field"><label for="to">도착지</label><input id="to" maxlength="40" placeholder="직접 입력"></div>
+    <button type="button" class="swap" onclick="swapPlaces()" aria-label="출발지와 도착지 바꾸기" title="출발·도착 바꾸기">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v14M6 3L3 6M6 3l3 3M14 17V3M14 17l-3-3M14 17l3-3"/></svg>
+    </button>
   </div>
-  <div class="row">
-    <div>
-      <label for="time">출발 시간</label>
-      <input id="time" type="time">
-    </div>
+  <div class="row" style="margin-top:16px">
+    <div><label for="time">출발 시간 (오늘)</label><input id="time" type="time"></div>
     <div>
       <label for="seats">인원 (나 포함)</label>
       <select id="seats" onchange="calc()"><option value="2">2명</option><option value="3">3명</option><option value="4" selected>4명</option></select>
     </div>
   </div>
-  <div class="field won">
+  <div class="field won" style="margin-top:16px">
     <label for="fare">예상 택시비</label>
-    <input id="fare" type="number" inputmode="numeric" placeholder="24000" oninput="calc()">
+    <input id="fare" type="number" inputmode="numeric" min="0" placeholder="24000" oninput="calc()">
   </div>
   <div class="per" id="per" aria-live="polite"></div>
-  <button class="btn" onclick="add()">모집글 올리기</button>
+  <button class="btn" id="addBtn" onclick="add()">모집글 올리기</button>
 </section>
 
 <h2>모집 중인 택시</h2>
 <div id="list"></div>
+</div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -144,60 +213,183 @@ const db = supabase.createClient(
   'https://wjmvbbkdmezepyzacqvs.supabase.co',
   'sb_publishable_0gTOLqV6eYKJ_dX8-X94HQ_fT8GZnyN'
 );
-let rides = [];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const won = n => (Math.ceil(n / 100) * 100).toLocaleString('ko-KR');
+let me = null, myProfile = null, rides = [], channel = null, timer = null;
 
-function setTo(v, el) {
-  document.getElementById('to').value = v;
-  document.querySelectorAll('.quick button').forEach(b => b.classList.toggle('on', b === el));
+function say(text, kind = 'bad') { $('msg').textContent = text; $('msg').className = 'msg ' + kind; }
+function show(id) { for (const s of ['login', 'profile', 'app']) $(s).hidden = s !== id; $('meBtn').hidden = id !== 'app'; say(''); }
+
+// ---------- 로그인 (hd.com 메일 + 코드) ----------
+async function sendCode() {
+  const email = $('email').value.trim().toLowerCase();
+  if (!/^[^@\s]+@hd\.com$/.test(email)) return say('hd.com 회사 메일만 가입할 수 있어요.');
+  $('sendBtn').disabled = true;
+  const { error } = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  $('sendBtn').disabled = false;
+  if (error) return say(authError(error));
+  $('sentTo').textContent = email;
+  $('step1').hidden = true; $('step2').hidden = false; $('code').focus();
+  say('인증 코드를 보냈어요. 메일함(스팸함 포함)을 확인하세요.', 'ok');
 }
 
+async function verifyCode() {
+  const token = $('code').value.replace(/\D/g, '');
+  if (token.length < 6) return say('메일로 받은 숫자 코드를 입력하세요.');
+  $('verifyBtn').disabled = true;
+  const { error } = await db.auth.verifyOtp({ email: $('sentTo').textContent, token, type: 'email' });
+  $('verifyBtn').disabled = false;
+  if (error) return say('코드가 맞지 않거나 시간이 지났어요. 코드를 다시 받아 주세요.');
+}
+
+function backToEmail() { $('step2').hidden = true; $('step1').hidden = false; $('code').value = ''; say(''); }
+
+function authError(e) {
+  if (e.code === 'over_email_send_rate_limit' || e.status === 429) return '잠시 후 다시 시도해 주세요. (메일 발송 횟수 제한)';
+  if (e.code === 'email_address_not_authorized') return '메일 발송 설정(SMTP)이 아직 안 되어 있어요. 관리자에게 알려 주세요.';
+  if (/hd\.com|database error/i.test(e.message)) return 'hd.com 회사 메일만 가입할 수 있어요.';
+  return '코드를 보내지 못했어요: ' + e.message;
+}
+
+async function logout() { await db.auth.signOut(); }
+
+// ---------- 회원 정보 ----------
+function showProfile(editing) {
+  const p = myProfile || {};
+  $('pName').value = p.name || ''; $('pCompany').value = p.company || ''; $('pDept').value = p.dept || ''; $('pTitle').value = p.title || '';
+  $('profileTitle').textContent = editing ? '내 정보 수정' : '처음 오셨네요';
+  $('profileHint').textContent = editing ? '바뀐 부서나 직급을 고칠 수 있어요.' : '동승자에게 보일 이름, 회사, 부서, 직급을 입력해 주세요.';
+  $('profileMore').hidden = !editing;
+  show('profile');
+}
+
+async function saveProfile() {
+  const row = { id: me.id, name: $('pName').value.trim(), company: $('pCompany').value.trim(), dept: $('pDept').value.trim(), title: $('pTitle').value.trim(), updated_at: new Date().toISOString() };
+  if (!row.name || !row.company || !row.dept || !row.title) return say('이름, 회사, 부서, 직급을 모두 입력해 주세요.');
+  $('saveBtn').disabled = true;
+  const { error } = await db.from('profiles').upsert(row);
+  $('saveBtn').disabled = false;
+  if (error) return say('저장하지 못했어요: ' + error.message);
+  const first = !myProfile;
+  myProfile = row;
+  showApp();
+  if (first) startLive();
+  say('내 정보를 저장했어요.', 'ok');
+}
+
+// ---------- 모집글 ----------
+function setRoute(el, a, b) {
+  $('from').value = a; $('to').value = b;
+  document.querySelectorAll('.routes button').forEach(x => x.classList.toggle('on', x === el));
+}
+function swapPlaces() { [$('from').value, $('to').value] = [$('to').value, $('from').value]; }
+
 function calc() {
-  const fare = +document.getElementById('fare').value;
-  const seats = +document.getElementById('seats').value;
-  document.getElementById('per').innerHTML = fare ? `<span>${seats}명이 나누면 인당</span><b>약 ${won(fare / seats)}원</b>` : '';
+  const fare = +$('fare').value, seats = +$('seats').value;
+  $('per').innerHTML = fare ? `<span>${seats}명이 나누면 인당</span><b>약 ${won(fare / seats)}원</b>` : '';
+}
+
+function showApp() {
+  $('who').textContent = `${myProfile.name} ${myProfile.title} · ${myProfile.company} ${myProfile.dept}`;
+  show('app');
+  load();
 }
 
 async function load() {
-  const { data } = await db.from('rides').select().order('depart_at');
-  rides = (data || []).map(r => ({ ...r, from: r.from_place, to: r.to_place, time: r.depart_at.slice(0, 5) }));
+  const { data, error } = await db.from('rides')
+    .select('id, owner, from_place, to_place, depart_at, seats, fare, host:profiles!rides_owner_fkey(name, company, dept, title), ride_members(user_id, member:profiles(name))')
+    .gte('depart_at', new Date().toISOString())   // 출발 시간이 지난 글은 숨김
+    .order('depart_at');
+  if (error) return say('목록을 불러오지 못했어요: ' + error.message);
+  rides = data;
   render();
 }
 
 async function add() {
-  if (!to.value || !time.value) return alert('도착지와 출발 시간을 입력하세요');
-  await db.from('rides').insert({
-    from_place: from.value, to_place: to.value, depart_at: time.value,
-    seats: +seats.value, fare: +fare.value
-  });
+  const from = $('from').value.trim(), to = $('to').value.trim(), t = $('time').value;
+  if (!from || !to || !t) return say('출발지, 도착지, 출발 시간을 입력하세요.');
+  const [h, m] = t.split(':');
+  const departAt = new Date(); departAt.setHours(+h, +m, 0, 0);
+  if (departAt < new Date()) return say('이미 지난 시간이에요. 오늘 남은 시간으로 입력하세요.');
+  $('addBtn').disabled = true;
+  const { error } = await db.from('rides').insert({ from_place: from, to_place: to, depart_at: departAt.toISOString(), seats: +$('seats').value, fare: +$('fare').value || 0 });
+  $('addBtn').disabled = false;
+  if (error) return say('올리지 못했어요: ' + error.message);
+  say('모집글을 올렸어요.', 'ok');
   load();
 }
 
-async function join(i) {
-  await db.from('rides').update({ joined: rides[i].joined + 1 }).eq('id', rides[i].id);
+async function join(id) {
+  const { error } = await db.from('ride_members').insert({ ride_id: id });
+  if (error) say(/모집이 끝났/.test(error.message) ? '방금 모집이 끝났어요.' : '참여하지 못했어요: ' + error.message);
+  load();
+}
+async function leave(id) {
+  await db.from('ride_members').delete().eq('ride_id', id).eq('user_id', me.id);
+  load();
+}
+async function remove(id) {
+  if (!confirm('이 모집글을 삭제할까요? 참여한 사람도 함께 빠집니다.')) return;
+  await db.from('rides').delete().eq('id', id);
   load();
 }
 
 function render() {
-  const now = new Date().toTimeString().slice(0, 5); // 지금 시각 "HH:MM"
-  document.getElementById('list').innerHTML = rides.map((r, i) => {
-    if (r.time < now) return '';
-    const full = r.joined >= r.seats;
-    const dots = Array.from({ length: r.seats }, (_, k) => `<i class="${k < r.joined ? 'on' : ''}"></i>`).join('');
+  $('list').innerHTML = rides.map(r => {
+    const members = r.ride_members || [];
+    const joined = members.length, full = joined >= r.seats;
+    const mine = r.owner === me.id, inIt = members.some(x => x.user_id === me.id);
+    const time = new Date(r.depart_at).toTimeString().slice(0, 5);
+    const dots = Array.from({ length: r.seats }, (_, k) => `<i class="${k < joined ? 'on' : ''}"></i>`).join('');
+    const names = members.map(x => esc(x.member?.name)).join(', ');
+    const h = r.host || {};
+    const button = mine ? `<button class="btn danger" onclick="remove(${r.id})">모집글 삭제</button>`
+      : inIt ? `<button class="btn ghost" onclick="leave(${r.id})">참여 취소</button>`
+      : full ? `<button class="btn" disabled>모집 완료</button>`
+      : `<button class="btn" onclick="join(${r.id})">같이 타기</button>`;
     return `
-    <article class="card ride${full ? ' full' : ''}">
-      <time>${r.time}</time>
-      <div><h3>${r.to}</h3><p class="from">${r.from}에서 출발</p></div>
-      <p class="fare">인당<b>${won(r.fare / r.seats)}원</b></p>
-      <div class="seats" aria-label="${r.joined}/${r.seats}명 참여">${dots}<span>${r.joined}/${r.seats}명</span></div>
-      <button class="btn" onclick="join(${i})" ${full ? 'disabled' : ''}>${full ? '모집 완료' : '같이 타기'}</button>
+    <article class="card ride${full && !inIt ? ' full' : ''}">
+      <time>${time}</time>
+      <div><h3>${esc(r.to_place)}</h3><p class="from">${esc(r.from_place)}에서 출발</p></div>
+      <p class="fare">인당<b>${r.fare ? won(r.fare / r.seats) + '원' : '-'}</b></p>
+      <p class="host">모집 <b>${esc(h.name)} ${esc(h.title)}</b> · ${esc(h.company)} ${esc(h.dept)}</p>
+      <div class="seats" aria-label="${joined}/${r.seats}명 참여">${dots}<span>${joined}/${r.seats}명 · ${names}</span></div>
+      ${button}
     </article>`;
   }).join('');
 }
 
-// 다른 사람이 글을 올리거나 참여하면 바로 반영 (Realtime)
-db.channel('rides').on('postgres_changes', { event: '*', schema: 'public', table: 'rides' }, load).subscribe();
-load();
+// ---------- 화면 전환: 로그인 상태에 따라 ----------
+// 다른 사람이 글을 올리거나 참여하면 바로 반영 (Realtime) + 1분마다 지난 글 정리
+function startLive() {
+  channel = db.channel('rides')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'rides' }, load)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'ride_members' }, load)
+    .subscribe();
+  timer = setInterval(load, 60000);
+}
+
+async function route(session) {
+  me = session?.user || null;
+  if (channel) { db.removeChannel(channel); channel = null; }
+  clearInterval(timer);
+  myProfile = null;
+  if (!me) { backToEmail(); show('login'); $('who').textContent = '같은 방향 동료와 택시비를 나눠요'; return; }
+  const { data } = await db.from('profiles').select().eq('id', me.id).maybeSingle();
+  myProfile = data;
+  if (!myProfile) return showProfile(false);   // 처음 가입: 회원 정보 입력 필수
+  showApp();
+  startLive();
+}
+
+let lastUser;
+db.auth.onAuthStateChange((event, session) => {
+  const id = session?.user?.id || null;
+  if (event !== 'INITIAL_SESSION' && id === lastUser) return;   // 토큰 갱신 등은 무시
+  lastUser = id;
+  setTimeout(() => route(session));   // 콜백 안에서 바로 DB를 부르지 않도록 한 박자 뒤에
+});
 </script>
 </body>
 </html>

@@ -1,0 +1,91 @@
+-- 택시 동승 앱 DB 구조 (Supabase SQL Editor에서 한 번 실행)
+-- 이전 데모용 rides 테이블은 지우고 새로 만든다.
+drop table if exists public.ride_members cascade;
+drop table if exists public.rides cascade;
+drop table if exists public.profiles cascade;
+
+-- 1) hd.com 메일만 가입 허용 (서버에서 막기: 앱을 우회해도 가입 불가)
+create or replace function public.only_hd_email() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if split_part(lower(new.email), '@', 2) <> 'hd.com' then
+    raise exception 'hd.com 메일만 가입할 수 있습니다';
+  end if;
+  return new;
+end $$;
+drop trigger if exists only_hd_email on auth.users;
+create trigger only_hd_email before insert or update of email on auth.users
+  for each row execute function public.only_hd_email();
+
+-- 2) 회원 정보: 이름·회사·부서·직급 (본인만 등록·수정)
+create table public.profiles (
+  id         uuid primary key references auth.users on delete cascade,
+  name       text not null check (length(name) between 1 and 20),
+  company    text not null check (length(company) between 1 and 40),
+  dept       text not null check (length(dept) between 1 and 40),
+  title      text not null check (length(title) between 1 and 20),
+  updated_at timestamptz not null default now()
+);
+
+-- 3) 모집글: 회원 정보가 있는 사람만 올릴 수 있다 (owner → profiles)
+create table public.rides (
+  id         bigint generated always as identity primary key,
+  owner      uuid not null default auth.uid() references public.profiles on delete cascade,
+  from_place text not null check (length(from_place) between 1 and 40),
+  to_place   text not null check (length(to_place) between 1 and 40),
+  depart_at  timestamptz not null,
+  seats      int  not null check (seats between 2 and 4),
+  fare       int  not null default 0 check (fare between 0 and 1000000),
+  created_at timestamptz not null default now()
+);
+
+-- 4) 참여자: 누가 어느 택시에 탔는지 (한 사람이 같은 글에 두 번 못 탐)
+create table public.ride_members (
+  ride_id   bigint not null references public.rides on delete cascade,
+  user_id   uuid   not null default auth.uid() references public.profiles on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key (ride_id, user_id)
+);
+
+-- 글을 올린 사람은 자동으로 첫 참여자
+create or replace function public.owner_joins() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.ride_members (ride_id, user_id) values (new.id, new.owner);
+  return new;
+end $$;
+create trigger owner_joins after insert on public.rides
+  for each row execute function public.owner_joins();
+
+-- 정원이 차면 더 못 탄다
+create or replace function public.check_seats() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare cap int; cnt int;
+begin
+  select seats into cap from public.rides where id = new.ride_id for update;
+  select count(*) into cnt from public.ride_members where ride_id = new.ride_id;
+  if cnt >= cap then raise exception '이미 모집이 끝났습니다'; end if;
+  return new;
+end $$;
+create trigger check_seats before insert on public.ride_members
+  for each row execute function public.check_seats();
+
+-- 5) 보안 규칙(RLS): 로그인한 사람만 보고, 자기 것만 고친다
+alter table public.profiles     enable row level security;
+alter table public.rides        enable row level security;
+alter table public.ride_members enable row level security;
+
+create policy "회원끼리 조회" on public.profiles     for select to authenticated using (true);
+create policy "내 정보 등록"  on public.profiles     for insert to authenticated with check (id = (select auth.uid()));
+create policy "내 정보 수정"  on public.profiles     for update to authenticated using (id = (select auth.uid())) with check (id = (select auth.uid()));
+
+create policy "회원끼리 조회" on public.rides        for select to authenticated using (true);
+create policy "내 글 등록"    on public.rides        for insert to authenticated with check (owner = (select auth.uid()));
+create policy "내 글 삭제"    on public.rides        for delete to authenticated using (owner = (select auth.uid()));
+
+create policy "회원끼리 조회" on public.ride_members for select to authenticated using (true);
+create policy "나만 참여"     on public.ride_members for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "나만 취소"     on public.ride_members for delete to authenticated using (user_id = (select auth.uid()));
+
+-- 6) 새 글·참여가 새로고침 없이 바로 보이게 (Realtime)
+alter publication supabase_realtime add table public.rides, public.ride_members;
