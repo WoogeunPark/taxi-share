@@ -20,12 +20,22 @@ create trigger only_hd_email before insert or update of email on auth.users
 -- 2) 회원 정보: 이름·회사·부서·직급 (본인만 등록·수정)
 create table public.profiles (
   id         uuid primary key references auth.users on delete cascade,
+  username   text unique check (username ~ '^[a-z0-9_.]{4,20}$'),   -- 로그인 아이디
   name       text not null check (length(name) between 1 and 20),
   company    text not null check (length(company) between 1 and 40),
   dept       text not null check (length(dept) between 1 and 40),
   title      text not null check (length(title) between 1 and 20),
   updated_at timestamptz not null default now()
 );
+
+-- 아이디로 로그인할 때 연결된 회사 메일을 찾아 준다 (모르는 아이디면 빈 값)
+create or replace function public.login_email(p_username text) returns text
+language sql stable security definer set search_path = '' as $$
+  select u.email from auth.users u join public.profiles p on p.id = u.id
+  where p.username = lower(trim(p_username))
+$$;
+revoke all on function public.login_email(text) from public;
+grant execute on function public.login_email(text) to anon, authenticated;
 
 -- 3) 모집글: 회원 정보가 있는 사람만 올릴 수 있다 (owner → profiles)
 create table public.rides (
