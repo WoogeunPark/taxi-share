@@ -45,8 +45,14 @@
 
 <div id="list"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-let rides = JSON.parse(localStorage.getItem('rides') || '[]');
+// Supabase 연결 (publishable 키는 공개용: 보안 규칙(RLS)이 데이터를 지킨다)
+const db = supabase.createClient(
+  'https://wjmvbbkdmezepyzacqvs.supabase.co',
+  'sb_publishable_0gTOLqV6eYKJ_dX8-X94HQ_fT8GZnyN'
+);
+let rides = [];
 
 function setTo(v) { document.getElementById('to').value = v; }
 
@@ -56,19 +62,25 @@ function calc() {
   document.getElementById('per').textContent = fare ? `인당 약 ${Math.ceil(fare / seats / 100) * 100}원` : '';
 }
 
-function add() {
-  const r = {
-    from: from.value, to: to.value, time: time.value,
-    seats: +seats.value, fare: +fare.value, joined: 1
-  };
-  if (!r.to || !r.time) return alert('도착지와 출발 시간을 입력하세요');
-  rides.push(r);
-  save();
+async function load() {
+  const { data } = await db.from('rides').select().order('depart_at');
+  rides = (data || []).map(r => ({ ...r, from: r.from_place, to: r.to_place, time: r.depart_at.slice(0, 5) }));
+  render();
 }
 
-function join(i) { rides[i].joined++; save(); }
+async function add() {
+  if (!to.value || !time.value) return alert('도착지와 출발 시간을 입력하세요');
+  await db.from('rides').insert({
+    from_place: from.value, to_place: to.value, depart_at: time.value,
+    seats: +seats.value, fare: +fare.value
+  });
+  load();
+}
 
-function save() { localStorage.setItem('rides', JSON.stringify(rides)); render(); }
+async function join(i) {
+  await db.from('rides').update({ joined: rides[i].joined + 1 }).eq('id', rides[i].id);
+  load();
+}
 
 function render() {
   const now = new Date().toTimeString().slice(0, 5); // 지금 시각 "HH:MM"
@@ -82,7 +94,10 @@ function render() {
       </button>
     </div>`).join('');
 }
-render();
+
+// 다른 사람이 글을 올리거나 참여하면 바로 반영 (Realtime)
+db.channel('rides').on('postgres_changes', { event: '*', schema: 'public', table: 'rides' }, load).subscribe();
+load();
 </script>
 </body>
 </html>
