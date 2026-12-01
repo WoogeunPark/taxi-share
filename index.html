@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>퇴근길 택시 동승 모집</title>
+<style>
+  body { font-family: -apple-system, 'Apple SD Gothic Neo', sans-serif; background: #f0f2f5; margin: 0; padding: 16px; }
+  h1 { font-size: 22px; text-align: center; color: #333; }
+  .box { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  label { display: block; font-size: 14px; margin: 10px 0 4px; color: #555; }
+  input, select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 16px; box-sizing: border-box; }
+  .quick button { margin: 6px 6px 0 0; padding: 8px 12px; border: 1px solid #4a90e2; background: #fff; color: #4a90e2; border-radius: 16px; font-size: 14px; }
+  .per { margin-top: 10px; color: #4a90e2; font-weight: bold; }
+  .submit { width: 100%; margin-top: 16px; padding: 14px; background: #4a90e2; color: #fff; border: 0; border-radius: 4px; font-size: 16px; }
+  .ride h3 { margin: 0 0 6px; font-size: 17px; }
+  .ride p { margin: 2px 0; color: #666; font-size: 14px; }
+  .join { margin-top: 10px; padding: 10px; width: 100%; background: #5cb85c; color: #fff; border: 0; border-radius: 4px; font-size: 15px; }
+  .join:disabled { background: #aaa; }
+</style>
+</head>
+<body>
+<h1>🚕 퇴근길 택시 동승 모집</h1>
+
+<div class="box">
+  <label>출발지</label>
+  <input id="from" value="회사 정문">
+  <label>도착지</label>
+  <input id="to" placeholder="예: 강남역">
+  <div class="quick">
+    <button onclick="setTo('강남역')">강남역</button>
+    <button onclick="setTo('판교역')">판교역</button>
+    <button onclick="setTo('수원역')">수원역</button>
+    <button onclick="setTo('사당역')">사당역</button>
+  </div>
+  <label>출발 시간</label>
+  <input id="time" type="time">
+  <label>모집 인원 (나 포함)</label>
+  <select id="seats" onchange="calc()"><option>2</option><option>3</option><option selected>4</option></select>
+  <label>예상 택시비 (원)</label>
+  <input id="fare" type="number" placeholder="예: 24000" oninput="calc()">
+  <div class="per" id="per"></div>
+  <button class="submit" onclick="add()">모집글 올리기</button>
+</div>
+
+<div id="list"></div>
+
+<script>
+let rides = JSON.parse(localStorage.getItem('rides') || '[]');
+
+function setTo(v) { document.getElementById('to').value = v; }
+
+function calc() {
+  const fare = +document.getElementById('fare').value;
+  const seats = +document.getElementById('seats').value;
+  document.getElementById('per').textContent = fare ? `인당 약 ${Math.ceil(fare / seats / 100) * 100}원` : '';
+}
+
+function add() {
+  const r = {
+    from: from.value, to: to.value, time: time.value,
+    seats: +seats.value, fare: +fare.value, joined: 1
+  };
+  if (!r.to || !r.time) return alert('도착지와 출발 시간을 입력하세요');
+  rides.push(r);
+  save();
+}
+
+function join(i) { rides[i].joined++; save(); }
+
+function save() { localStorage.setItem('rides', JSON.stringify(rides)); render(); }
+
+function render() {
+  document.getElementById('list').innerHTML = rides.map((r, i) => `
+    <div class="box ride">
+      <h3>${r.from} → ${r.to}</h3>
+      <p>출발 ${r.time} · ${r.joined}/${r.seats}명</p>
+      <p>인당 약 ${Math.ceil(r.fare / r.seats / 100) * 100}원</p>
+      <button class="join" onclick="join(${i})" ${r.joined >= r.seats ? 'disabled' : ''}>
+        ${r.joined >= r.seats ? '모집 완료' : '같이 타기'}
+      </button>
+    </div>`).join('');
+}
+render();
+</script>
+</body>
+</html>
