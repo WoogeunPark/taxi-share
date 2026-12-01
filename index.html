@@ -264,7 +264,7 @@
 <!-- 4. 알림 모음 -->
 <section class="card" id="notifs" hidden>
   <h2>알림</h2>
-  <p class="hint">내 글·동승한 글의 소식(동승, 취소, 모집 완료, 삭제)과 내가 한 일이 여기 쌓여요. 빨간 숫자는 다른 사람이 한 일만 세요.</p>
+  <p class="hint">내 글·동승한 글의 소식(동승, 취소, 모집 완료, 삭제)과 내가 한 일이 여기 쌓여요.</p>
   <ul class="nlist" id="nlist"></ul>
   <button class="btn ghost" onclick="showApp()">닫기</button>
   <button class="link" id="clearBtn" onclick="clearNotifs()">알림 모두 지우기</button>
@@ -535,6 +535,7 @@ async function load() {
   if (error) return say('목록을 불러오지 못했어요: ' + error.message);
   rides = data;
   render();
+  loadUnread();
 }
 
 async function add() {
@@ -617,8 +618,7 @@ async function clearNotifs() {
   await db.from('notifications').delete().eq('user_id', me.id);
   showNotifs();
 }
-function onNotif({ new: n }) {   // 다른 사람이 한 일이면 숫자를 올리고 화면 위에 잠깐 보여준다
-  if (n.read) return;              // 내가 한 일의 기록은 알림함에만 (화면엔 이미 안내가 뜸)
+function onNotif({ new: n }) {   // 새 알림이 오면 숫자를 올리고 화면 위에 잠깐 보여준다
   setBadge(unread + 1);
   say((KIND[n.kind] ? KIND[n.kind] + ' · ' : '') + n.body, n.kind === 'cancel' || n.kind === 'delete' ? 'bad' : 'ok');
 }
