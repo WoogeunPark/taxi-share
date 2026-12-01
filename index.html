@@ -687,9 +687,19 @@ function setQDay(el) { qDay = el.dataset.day; document.querySelectorAll('.qdays 
 function searching() { return !!($('q').value.trim() || qDay !== '' || $('qFrom').value || $('qTo').value); }
 function resetSearch() { $('q').value = ''; $('qFrom').value = ''; $('qTo').value = ''; setQDay(document.querySelector('.qdays button')); }
 
+// 가장 먼저 출발하는 글의 출발 시각에 맞춰 목록을 다시 그린다 (1분 주기를 기다리지 않음)
+let expiryTimer = null;
+function scheduleExpiry() {
+  clearTimeout(expiryTimer);
+  const next = Math.min(...rides.map(r => new Date(r.depart_at).getTime()));
+  if (isFinite(next)) expiryTimer = setTimeout(render, Math.min(next - Date.now() + 500, 2147483647));
+}
+
 function render() {
   const isIn = r => r.owner !== me.id && (r.ride_members || []).some(x => x.user_id === me.id);
   const isFull = r => seatsTaken(r) >= r.seats;
+  rides = rides.filter(r => new Date(r.depart_at) > Date.now());   // 출발 시각이 지난 글은 바로 뺀다
+  scheduleExpiry();
   const found = rides.filter(matches), on = searching();
   $('qReset').hidden = !on;
   const sets = { all: found, mine: found.filter(r => r.owner === me.id), joined: found.filter(isIn) };
@@ -805,6 +815,9 @@ async function route(session) {
   showApp();
   startLive();
 }
+
+// 휴대폰에서 앱을 뒤로 보냈다가 다시 열면 타이머가 멈춰 있었을 수 있으니 바로 새로 불러온다
+document.addEventListener('visibilitychange', () => { if (!document.hidden && myProfile?.username && !$('app').hidden) load(); });
 
 let lastUser;
 db.auth.onAuthStateChange((event, session) => {
