@@ -98,12 +98,12 @@ create policy "회원끼리 조회" on public.ride_members for select to authent
 create policy "나만 참여"     on public.ride_members for insert to authenticated with check (user_id = (select auth.uid()));
 create policy "나만 취소"     on public.ride_members for delete to authenticated using (user_id = (select auth.uid()));
 
--- 6) 알림: 내 글·동승한 글에 인원이 늘거나 모집이 완료되면 쌓인다
+-- 6) 알림: 동승·모집 완료·취소·삭제는 관련된 사람에게, 내가 한 일(글 등록·동승 요청·취소·삭제)은 나에게 기록으로
 create table if not exists public.notifications (
   id         bigint generated always as identity primary key,
   user_id    uuid not null references public.profiles on delete cascade,
-  ride_id    bigint references public.rides on delete cascade,
-  kind       text not null check (kind in ('join', 'full')),
+  ride_id    bigint references public.rides on delete set null,   -- 글이 지워져도 알림 기록은 남김
+  kind       text not null check (kind in ('join', 'full', 'post', 'request', 'cancel', 'delete')),
   body       text not null,
   read       boolean not null default false,
   created_at timestamptz not null default now()
@@ -116,27 +116,95 @@ create policy "내 알림 읽음" on public.notifications for update to authenti
 create policy "내 알림 삭제" on public.notifications for delete to authenticated using (user_id = (select auth.uid()));
 -- 등록 정책은 없음: 아래 트리거만 알림을 만들 수 있다
 
+-- 노선 표시 문구 (예: GRC → 정자역 12/2 08:10)
+create or replace function public.ride_label(r public.rides) returns text
+language sql stable set search_path = '' as $$
+  select r.from_place || ' → ' || r.to_place || ' ' || to_char(r.depart_at at time zone 'Asia/Seoul', 'FMMM/FMDD HH24:MI')
+$$;
+
+-- 동승: 작성자·기존 동승자에게 알림 + 요청한 본인에게 기록(읽음)
 create or replace function public.notify_join() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare r record; n int; who text; route text;
+declare r public.rides; n int; who text; route text; is_full boolean;
 begin
   select * into r from public.rides where id = new.ride_id;
-  if new.user_id = r.owner then return new; end if;   -- 글 올릴 때 작성자 자동 참여는 알림 없음
+  if new.user_id = r.owner then return new; end if;   -- 글 올릴 때 작성자 자동 참여는 제외
   select count(*) into n from public.ride_members where ride_id = new.ride_id;
   select name || ' ' || title into who from public.profiles where id = new.user_id;
-  route := r.from_place || ' → ' || r.to_place || ' ' || to_char(r.depart_at at time zone 'Asia/Seoul', 'FMMM/FMDD HH24:MI');
+  route := public.ride_label(r);
+  is_full := n >= r.seats;
   insert into public.notifications (user_id, ride_id, kind, body)
   select m.user_id, r.id,
-         case when n >= r.seats then 'full' else 'join' end,
-         case when n >= r.seats then route || ' 모집이 완료됐어요. 마지막으로 ' || who || '님이 탔어요. (' || n || '/' || r.seats || '명)'
+         case when is_full then 'full' else 'join' end,
+         case when is_full then route || ' 모집이 완료됐어요. 마지막으로 ' || who || '님이 탔어요. (' || n || '/' || r.seats || '명)'
               else who || '님이 ' || route || ' 택시에 동승했어요. (' || n || '/' || r.seats || '명)' end
   from public.ride_members m
-  where m.ride_id = r.id and m.user_id <> new.user_id;   -- 작성자와 기존 동승자에게 (본인 제외)
+  where m.ride_id = r.id and m.user_id <> new.user_id;
+  insert into public.notifications (user_id, ride_id, kind, body, read)
+  values (new.user_id, r.id, 'request',
+          route || ' 택시에 동승 요청했어요. (' || n || '/' || r.seats || '명' || case when is_full then ', 모집 완료' else '' end || ')', true);
   return new;
 end $$;
 drop trigger if exists notify_join on public.ride_members;
 create trigger notify_join after insert on public.ride_members
   for each row execute function public.notify_join();
+
+-- 동승 취소: 작성자·남은 동승자에게 알림 + 취소한 본인에게 기록(읽음)
+create or replace function public.notify_leave() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare r public.rides; n int; who text; route text;
+begin
+  select * into r from public.rides where id = old.ride_id;
+  if not found then return old; end if;                 -- 모집글 삭제로 함께 지워지는 경우는 제외
+  if old.user_id = r.owner then return old; end if;
+  if not exists (select 1 from public.profiles where id = old.user_id) then return old; end if;   -- 탈퇴로 지워지는 경우 제외
+  select count(*) into n from public.ride_members where ride_id = r.id;
+  select name || ' ' || title into who from public.profiles where id = old.user_id;
+  route := public.ride_label(r);
+  insert into public.notifications (user_id, ride_id, kind, body)
+  select m.user_id, r.id, 'cancel', who || '님이 ' || route || ' 동승을 취소했어요. (' || n || '/' || r.seats || '명)'
+  from public.ride_members m where m.ride_id = r.id;
+  insert into public.notifications (user_id, ride_id, kind, body, read)
+  values (old.user_id, r.id, 'cancel', route || ' 동승 요청을 취소했어요. (' || n || '/' || r.seats || '명)', true);
+  return old;
+end $$;
+drop trigger if exists notify_leave on public.ride_members;
+create trigger notify_leave after delete on public.ride_members
+  for each row execute function public.notify_leave();
+
+-- 모집글 등록: 올린 본인에게 기록(읽음)
+create or replace function public.notify_post() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.notifications (user_id, ride_id, kind, body, read)
+  values (new.owner, new.id, 'post', public.ride_label(new) || ' 모집글을 올렸어요. (' || new.seats || '명 모집)', true);
+  return new;
+end $$;
+drop trigger if exists notify_post on public.rides;
+create trigger notify_post after insert on public.rides
+  for each row execute function public.notify_post();
+
+-- 모집글 삭제: 타 있던 사람들에게 알림 + 작성자 본인에게 기록(읽음)
+create or replace function public.notify_delete() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare who text; route text;
+begin
+  route := public.ride_label(old);
+  select name || ' ' || title into who from public.profiles where id = old.owner;
+  insert into public.notifications (user_id, ride_id, kind, body)
+  select m.user_id, null, 'delete', coalesce(who, '작성자') || '님이 ' || route || ' 모집글을 삭제했어요. 동승도 함께 취소됐어요.'
+  from public.ride_members m
+  where m.ride_id = old.id and m.user_id <> old.owner
+    and exists (select 1 from public.profiles p where p.id = m.user_id);
+  if who is not null then   -- 탈퇴로 지워지는 경우엔 본인 기록 생략
+    insert into public.notifications (user_id, ride_id, kind, body, read)
+    values (old.owner, null, 'delete', route || ' 모집글을 삭제했어요.', true);
+  end if;
+  return old;
+end $$;
+drop trigger if exists notify_delete on public.rides;
+create trigger notify_delete before delete on public.rides
+  for each row execute function public.notify_delete();
 
 
 -- 7) 새 글·참여·알림이 새로고침 없이 바로 보이게 (Realtime)

@@ -120,6 +120,8 @@
   .nlist li { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font-size: 15px; }
   .nlist li.new { background: var(--brand-soft); border-color: #C9D5F7; }
   .nlist li.full b { color: var(--brand); }
+  .nlist li.cancel b, .nlist li.delete b { color: var(--bad); }
+  .nlist li.post b, .nlist li.request b { color: var(--sub); }
   .nlist time { display: block; margin-top: 4px; font-size: 13px; color: var(--sub); }
   .nlist .none { text-align: center; color: var(--sub); border-style: dashed; padding: 24px; }
 
@@ -262,7 +264,7 @@
 <!-- 4. 알림 모음 -->
 <section class="card" id="notifs" hidden>
   <h2>알림</h2>
-  <p class="hint">내가 올린 글과 동승한 글에 사람이 타거나 모집이 끝나면 여기 쌓여요.</p>
+  <p class="hint">내 글·동승한 글의 소식(동승, 취소, 모집 완료, 삭제)과 내가 한 일이 여기 쌓여요. 빨간 숫자는 다른 사람이 한 일만 세요.</p>
   <ul class="nlist" id="nlist"></ul>
   <button class="btn ghost" onclick="showApp()">닫기</button>
   <button class="link" id="clearBtn" onclick="clearNotifs()">알림 모두 지우기</button>
@@ -590,6 +592,7 @@ function render() {
 
 // ---------- 알림: 종 아이콘에 안 읽은 수, 누르면 모아 보기 ----------
 let unread = 0;
+const KIND = { full: '모집 완료', post: '모집글 등록', request: '동승 요청', cancel: '동승 취소', delete: '모집글 삭제' };
 function setBadge(n) { unread = n; $('badge').hidden = !n; $('badge').textContent = n > 99 ? '99+' : n; $('bellBtn').setAttribute('aria-label', n ? `알림 ${n}개 안 읽음` : '알림'); }
 async function loadUnread() {
   const { data } = await db.from('notifications').select('id').eq('read', false);
@@ -604,7 +607,7 @@ async function showNotifs() {
   const { data } = await db.from('notifications').select('id, kind, body, read, created_at').order('created_at', { ascending: false }).limit(50);
   const items = data || [];
   $('nlist').innerHTML = items.length
-    ? items.map(n => `<li class="${n.read ? '' : 'new'} ${n.kind}">${n.kind === 'full' ? '<b>모집 완료</b> · ' : ''}${esc(n.body)}<time>${ago(n.created_at)}</time></li>`).join('')
+    ? items.map(n => `<li class="${n.read ? '' : 'new'} ${n.kind}">${KIND[n.kind] ? `<b>${KIND[n.kind]}</b> · ` : ''}${esc(n.body)}<time>${ago(n.created_at)}</time></li>`).join('')
     : '<li class="none">아직 알림이 없어요.</li>';
   $('clearBtn').hidden = !items.length;
   if (items.some(n => !n.read)) { await db.from('notifications').update({ read: true }).eq('read', false); setBadge(0); }
@@ -614,9 +617,10 @@ async function clearNotifs() {
   await db.from('notifications').delete().eq('user_id', me.id);
   showNotifs();
 }
-function onNotif({ new: n }) {   // 새 알림이 오면 숫자를 올리고 화면 위에 잠깐 보여준다
+function onNotif({ new: n }) {   // 다른 사람이 한 일이면 숫자를 올리고 화면 위에 잠깐 보여준다
+  if (n.read) return;              // 내가 한 일의 기록은 알림함에만 (화면엔 이미 안내가 뜸)
   setBadge(unread + 1);
-  say((n.kind === 'full' ? '모집 완료 · ' : '') + n.body, 'ok');
+  say((KIND[n.kind] ? KIND[n.kind] + ' · ' : '') + n.body, n.kind === 'cancel' || n.kind === 'delete' ? 'bad' : 'ok');
 }
 
 function card(r) {
