@@ -150,6 +150,15 @@
   .ride { display: grid; grid-template-columns: auto 1fr auto; column-gap: 16px; align-items: start; }
   .ride time { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .ride h3 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
+  .similar { margin-top: 20px; padding: 16px; border-radius: 14px; background: #FFF7E6; border: 1px solid #F2D9A6; }
+  .sim-t { margin: 0; font-size: 16px; font-weight: 700; }
+  .sim-s { margin: 4px 0 12px; font-size: 14px; color: var(--sub); }
+  .similar ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .similar li { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font-size: 15px; }
+  .similar li > div { flex: 1; min-width: 0; }
+  .similar small { display: block; margin-top: 2px; font-size: 13px; color: var(--sub); }
+  .btn.sm { width: auto; flex: none; height: 40px; margin: 0; padding: 0 14px; font-size: 14px; border-radius: 10px; }
+  .similar .btn.ghost { margin-top: 12px; height: 48px; }
   .days { display: flex; gap: 8px; margin-top: 10px; }
   .days button { height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
   .days button.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
@@ -329,15 +338,15 @@
     <button type="button" onclick="setRoute(this, '울산역', 'HD현대일렉트릭 일산문')">울산역 ↔ 일산문</button>
   </div>
   <div class="fromto">
-    <div class="field"><label for="from">출발지</label><input id="from" maxlength="40" placeholder="직접 입력"></div>
-    <div class="field"><label for="to">도착지</label><input id="to" maxlength="40" placeholder="직접 입력"></div>
+    <div class="field"><label for="from">출발지</label><input id="from" maxlength="40" placeholder="직접 입력" oninput="$('similar').hidden = true"></div>
+    <div class="field"><label for="to">도착지</label><input id="to" maxlength="40" placeholder="직접 입력" oninput="$('similar').hidden = true"></div>
     <button type="button" class="swap" onclick="swapPlaces()" aria-label="출발지와 도착지 바꾸기" title="출발·도착 바꾸기">
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v14M6 3L3 6M6 3l3 3M14 17V3M14 17l-3-3M14 17l3-3"/></svg>
     </button>
   </div>
   <div class="row" style="margin-top:16px">
     <div><label for="date">출발 날짜</label><input id="date" type="date" onchange="markDay()"></div>
-    <div><label for="time">출발 시간</label><input id="time" type="time"></div>
+    <div><label for="time">출발 시간</label><input id="time" type="time" onchange="$('similar').hidden = true"></div>
   </div>
   <div class="days">
     <button type="button" id="d0" onclick="setDay(0)">오늘</button>
@@ -359,6 +368,13 @@
     <input id="fare" type="number" inputmode="numeric" min="0" placeholder="24000" oninput="calc()">
   </div>
   <div class="per" id="per" aria-live="polite"></div>
+  <div class="similar" id="similar" hidden>
+    <p class="sim-t">비슷한 모집글이 있어요</p>
+    <p class="sim-s">같은 노선에 앞뒤 15분 안에 출발하는 글이에요. 새로 올리기 전에 먼저 같이 타 보세요.</p>
+    <ul id="simList"></ul>
+    <button class="btn ghost" onclick="add(true)">그래도 새로 올리기</button>
+    <button class="link" onclick="$('similar').hidden = true">닫기</button>
+  </div>
   <button class="btn" id="addBtn" onclick="add()">모집글 올리기</button>
 </section>
 
@@ -587,12 +603,37 @@ async function load() {
   loadUnread();
 }
 
-async function add() {
+// 같은 노선(출발지·도착지)에 앞뒤 15분 안, 아직 자리가 있고 내가 안 탄 남의 글
+function similarRides(from, to, at) {
+  return rides.filter(r => r.owner !== me.id
+    && norm(r.from_place) === norm(from) && norm(r.to_place) === norm(to)
+    && Math.abs(new Date(r.depart_at) - at) <= 15 * 60000
+    && seatsTaken(r) < r.seats
+    && !(r.ride_members || []).some(m => m.user_id === me.id));
+}
+
+async function add(force) {
   const from = $('from').value.trim(), to = $('to').value.trim(), day = $('date').value, t = $('time').value;
   if (!from || !to || !day || !t) return say('출발지, 도착지, 출발 날짜와 시간을 입력하세요.');
   const departAt = new Date(`${day}T${t}`);   // 이 기기 시간대 기준
   if (departAt < new Date()) return say('이미 지난 시간이에요. 앞으로의 날짜와 시간으로 입력하세요.');
   if (departAt > plusDays(31)) return say('30일 안의 날짜로 정해 주세요.');
+  if (!force) {
+    await load();   // 최신 목록으로 확인
+    const sim = similarRides(from, to, departAt), party = 1 + +$('party').value;
+    if (sim.length) {
+      $('simList').innerHTML = sim.slice(0, 3).map(r => {
+        const d = new Date(r.depart_at), left = r.seats - seatsTaken(r), h = r.host || {}, ok = left >= party;
+        return `<li><div><b>${dayLabel(d)} ${d.toTimeString().slice(0, 5)}</b> ${esc(r.from_place)} → ${esc(r.to_place)}
+          <small>모집 ${esc(h.name)} ${esc(h.title)} · ${seatsTaken(r)}/${r.seats}명 · 남은 자리 ${left}</small></div>
+          <button class="btn sm" ${ok ? '' : 'disabled'} onclick="joinSimilar(${r.id}, ${party})">${ok ? (party > 1 ? `일행 ${party}명 동승` : '동승 요청') : '자리 부족'}</button></li>`;
+      }).join('');
+      $('similar').hidden = false;
+      $('similar').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+  }
+  $('similar').hidden = true;
   $('addBtn').disabled = true;
   const { error } = await db.from('rides').insert({ from_place: from, to_place: to, depart_at: departAt.toISOString(), seats: +$('seats').value, party: 1 + +$('party').value, fare: +$('fare').value || 0 });
   $('addBtn').disabled = false;
@@ -600,6 +641,15 @@ async function add() {
   tab('list');   // 올린 뒤에는 목록으로 이동해 내 글을 보여준다
   say('모집글을 올렸어요.', 'ok');
   load();
+}
+
+// 안내 상자에서 바로 동승 요청 (글쓰기에서 고른 일행 수 그대로)
+async function joinSimilar(id, party) {
+  $('similar').hidden = true;
+  tab('list');
+  say('', 'ok');
+  await join(id, party);
+  if (!$('msg').textContent) say('동승 요청했어요. 새 글은 올리지 않았어요.', 'ok');
 }
 
 let picking = null;   // 인원 고르는 중인 모집글
