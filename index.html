@@ -135,7 +135,7 @@
     background: var(--card); border-top: 1px solid var(--line);
     padding-bottom: env(safe-area-inset-bottom);
   }
-  .tabbar > div { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; }
+  .tabbar > div { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); }
   .tabbar button {
     height: 64px; border: 0; background: none; color: var(--sub); font: inherit; font-size: 13px; font-weight: 600;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
@@ -203,6 +203,22 @@
   .btn.sm { width: auto; flex: none; height: 40px; margin: 0; padding: 0 14px; font-size: 14px; border-radius: 10px; }
   .similar .btn.ghost { margin-top: 12px; height: 48px; }
   .opt { font-weight: 400; color: var(--done); }
+  .actions { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .actions .btn { margin: 0; }
+  .more { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 14px; margin-top: 6px; }
+  .more .link { margin: 0; font-size: 13px; }
+  .tags { grid-column: 1 / -1; margin: 8px 0 0; }
+  .tag { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: 12px; font-weight: 700; }
+  .reasons { margin-top: 10px; flex-wrap: wrap; }
+  .banner { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--bad-soft); color: var(--bad); font-size: 14px; font-weight: 600; }
+  .hist-item { margin-bottom: 12px; }
+  .hist-when { margin: 0; font-size: 13px; color: var(--sub); font-weight: 600; }
+  .hist-item h3 { margin: 4px 0 10px; font-size: 18px; }
+  .riders, .blist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .riders li, .blist li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bg); font-size: 14px; }
+  .riders .link, .blist .link { margin: 0; flex: none; font-size: 13px; }
+  .riders em { font-style: normal; font-size: 13px; color: var(--done); }
+  .danger-link { color: var(--bad) !important; }
   .meet { grid-column: 1 / -1; margin: 10px 0 0; font-size: 14px; color: var(--ink); }
   .meet span { color: var(--sub); margin-right: 6px; }
   .note { margin: 10px 2px 0; font-size: 13px; color: var(--sub); }
@@ -310,11 +326,14 @@
       <div><label for="pPw2">비밀번호 확인</label><input id="pPw2" type="password" autocomplete="new-password" placeholder="한 번 더"></div>
     </div>
     <label class="check consent"><input type="checkbox" id="agree"> <b>[필수]</b> 개인정보 수집·이용에 동의해요</label>
-    <p class="note consent-note">수집: 회사 메일, 이름, 회사·부서·직급 · 쓰는 곳: 본인 확인과 동승자 확인 · 보관: 탈퇴하면 바로 삭제</p>
+    <p class="note consent-note">수집: 회사 메일, 이름, 성별, 회사·부서·직급 · 쓰는 곳: 본인 확인, 동승자 확인, 같은 성별 매칭 · 보관: 탈퇴하면 바로 삭제</p>
     <hr class="sep">
   </div>
   <p class="idline" id="idLine" hidden>아이디 <b id="myId"></b></p>
-  <div class="field"><label for="pName">이름</label><input id="pName" maxlength="20" autocomplete="name" placeholder="홍길동"></div>
+  <div class="row" style="margin-top:16px">
+    <div><label for="pName">이름</label><input id="pName" maxlength="20" autocomplete="name" placeholder="홍길동"></div>
+    <div><label for="pGender">성별</label><select id="pGender"><option value="">선택</option><option value="M">남성</option><option value="F">여성</option></select></div>
+  </div>
   <div class="field"><label for="pCompany">회사</label><input id="pCompany" maxlength="40" list="companies" placeholder="예: HD현대일렉트릭"></div>
   <div class="row" style="margin-top:16px">
     <div><label for="pDept">부서</label><input id="pDept" maxlength="40" placeholder="예: 생산기술팀"></div>
@@ -329,6 +348,10 @@
       <button role="tab" data-mode="auto" onclick="setTheme('auto')">자동</button>
       <button role="tab" data-mode="light" onclick="setTheme('light')">라이트</button>
       <button role="tab" data-mode="dark" onclick="setTheme('dark')">다크</button>
+    </div>
+    <div id="blockBox" hidden>
+      <p class="mode-label">차단한 사람</p>
+      <ul class="blist" id="blockList"></ul>
     </div>
     <button class="btn ghost" style="margin-top:20px" onclick="showApp()">닫기</button>
     <div class="links">
@@ -396,7 +419,9 @@
 </div>
 
 <section class="card" id="tab-post" hidden aria-labelledby="new-ride">
+  <div class="banner" id="restrictBanner" hidden></div>
   <h2 id="new-ride" style="margin:0 0 12px">모집글 올리기</h2>
+  <p class="hint" id="editHint" hidden>노선과 성별 옵션은 바꿀 수 없어요. 노선이 바뀌면 이 글을 지우고 새로 올려 주세요.</p>
   <div class="routes" aria-label="자주 가는 노선">
     <button type="button" onclick="setRoute(this, 'GRC', '정자역')">GRC ↔ 정자역</button>
     <button type="button" onclick="setRoute(this, 'GRC', '수내역')">GRC ↔ 수내역</button>
@@ -433,6 +458,7 @@
       <input id="fare" type="number" inputmode="numeric" min="0" placeholder="24000" oninput="calc()">
     </div>
   </div>
+  <label class="check" id="sameRow"><input type="checkbox" id="sameGender" checked> 같은 성별끼리만 타기</label>
   <p class="note">같이 가기로 한 동료가 있으면, 그 동료도 앱에 들어와서 이 글에 직접 동승 요청하게 해 주세요.</p>
   <div class="per" id="per" aria-live="polite"></div>
   <div class="similar" id="similar" hidden>
@@ -443,7 +469,15 @@
     <button class="link" onclick="$('similar').hidden = true">닫기</button>
   </div>
   <button class="btn" id="addBtn" onclick="add()">모집글 올리기</button>
+  <button class="link" id="editCancel" hidden onclick="exitEdit(); tab('list')">수정 취소</button>
 </section>
+
+<div id="tab-hist" hidden>
+  <h2 style="margin-top:0">지난 기록</h2>
+  <p class="hint" style="margin-left:4px">지난 60일 동안 탄 택시예요. 약속한 자리에 오지 않은 사람은 출발 후 7일 안에 노쇼 신고할 수 있어요.</p>
+  <div class="banner" id="restrictBanner2" hidden></div>
+  <div id="hist"></div>
+</div>
 
 <nav class="tabbar" aria-label="메뉴">
   <div>
@@ -451,9 +485,13 @@
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg>
       모집 중
     </button>
-    <button id="nav-post" onclick="tab('post')">
+    <button id="nav-post" onclick="exitEdit(); tab('post')">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M12 8v8M8 12h8"/></svg>
       모집글 올리기
+    </button>
+    <button id="nav-hist" onclick="tab('hist')">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4M12 7.5V12l3 2"/></svg>
+      기록
     </button>
   </div>
 </nav>
@@ -473,6 +511,7 @@ const won = n => (Math.ceil(n / 100) * 100).toLocaleString('ko-KR');
 let me = null, myProfile = null, rides = [], channel = null, timer = null;
 let mode = 'signup', sentEmail = '', resetting = false;   // 메일 인증 용도: 회원가입 / 비밀번호 찾기
 
+const msgOf = (e, fallback) => /[가-힣]/.test(e?.message || '') ? e.message : fallback + (e?.message || '');
 function say(text, kind = 'bad') { $('msg').textContent = text; $('msg').className = 'msg ' + kind; }
 function show(id) {
   for (const s of ['login', 'profile', 'newpw', 'notifs', 'app']) $(s).hidden = s !== id;
@@ -580,7 +619,7 @@ applyTheme();
 // ---------- 회원 정보: 가입 마무리(아이디·비밀번호 포함) / 수정 ----------
 function showProfile(kind) {
   const signup = kind === 'signup', p = myProfile || {};
-  $('pName').value = p.name || ''; $('pCompany').value = p.company || ''; $('pDept').value = p.dept || ''; $('pTitle').value = p.title || '';
+  $('pName').value = p.name || ''; $('pGender').value = p.gender || ''; $('pCompany').value = p.company || ''; $('pDept').value = p.dept || ''; $('pTitle').value = p.title || '';
   $('pId').value = ''; $('pPw').value = ''; $('pPw2').value = ''; $('agree').checked = false;
   $('accountFields').hidden = !signup;
   $('idLine').hidden = signup; $('myId').textContent = p.username || '';
@@ -588,12 +627,13 @@ function showProfile(kind) {
   $('profileHint').textContent = signup ? '로그인에 쓸 아이디·비밀번호와 동승자에게 보일 정보를 입력해 주세요.' : '바뀐 부서나 직급을 고칠 수 있어요.';
   $('saveBtn').textContent = signup ? '가입 완료' : '저장';
   $('profileMore').hidden = signup; $('leaveBox').hidden = true;
+  if (!signup) loadBlockList();
   show('profile');
 }
 
 async function saveProfile() {
   const signup = !$('accountFields').hidden;
-  const row = { id: me.id, name: $('pName').value.trim(), company: $('pCompany').value.trim(), dept: $('pDept').value.trim(), title: $('pTitle').value.trim(), updated_at: new Date().toISOString() };
+  const row = { id: me.id, name: $('pName').value.trim(), gender: $('pGender').value || null, company: $('pCompany').value.trim(), dept: $('pDept').value.trim(), title: $('pTitle').value.trim(), updated_at: new Date().toISOString() };
   if (signup) {
     row.username = $('pId').value.trim().toLowerCase();
     if (!okId(row.username)) return say('아이디는 영문 소문자·숫자·_·. 를 써서 4~20자로 정해 주세요.');
@@ -602,7 +642,7 @@ async function saveProfile() {
     if (!$('agree').checked) return say('개인정보 수집·이용에 동의해 주세요.');
     row.agreed_at = new Date().toISOString();
   }
-  if (!row.name || !row.company || !row.dept || !row.title) return say('이름, 회사, 부서, 직급을 모두 입력해 주세요.');
+  if (!row.name || !row.gender || !row.company || !row.dept || !row.title) return say('이름, 성별, 회사, 부서, 직급을 모두 입력해 주세요.');
   $('saveBtn').disabled = true;
   const { error } = await db.from('profiles').upsert(row);
   if (error) {
@@ -647,7 +687,8 @@ function calc() {
 function showApp() {
   $('who').textContent = `${myProfile.name} ${myProfile.title} · ${myProfile.company} ${myProfile.dept}`;
   show('app');
-  load();
+  loadBlocks().then(load);
+  checkRestriction();
 }
 
 // ---------- 날짜: 오늘부터 30일 안 ----------
@@ -668,7 +709,9 @@ function dayLabel(d) {
 // 하단 탭: 'list'(모집 중) / 'post'(모집글 올리기)
 function tab(name) {
   if (name === 'post') initDate();
-  for (const t of ['list', 'post']) {
+  if (name !== 'post') exitEdit();
+  if (name === 'hist') loadHistory();
+  for (const t of ['list', 'post', 'hist']) {
     $('tab-' + t).hidden = t !== name;
     if (t === name) $('nav-' + t).setAttribute('aria-current', 'page'); else $('nav-' + t).removeAttribute('aria-current');
   }
@@ -677,7 +720,7 @@ function tab(name) {
 
 async function load() {
   const { data, error } = await db.from('rides')
-    .select('id, owner, from_place, to_place, depart_at, seats, fare, note, host:profiles!rides_owner_fkey(name, company, dept, title), ride_members(user_id, member:profiles(name))')
+    .select('id, owner, from_place, to_place, depart_at, seats, fare, note, same_gender, host:profiles!rides_owner_fkey(name, company, dept, title, gender), ride_members(user_id, member:profiles(name))')
     .gte('depart_at', new Date().toISOString())   // 출발 시간이 지난 글은 숨김
     .order('depart_at');
   if (error) return say('목록을 불러오지 못했어요: ' + error.message);
@@ -691,8 +734,44 @@ function similarRides(from, to, at) {
   return rides.filter(r => r.owner !== me.id
     && norm(r.from_place) === norm(from) && norm(r.to_place) === norm(to)
     && Math.abs(new Date(r.depart_at) - at) <= 15 * 60000
-    && seatsTaken(r) < r.seats
+    && seatsTaken(r) < r.seats && canRide(r)
     && !(r.ride_members || []).some(m => m.user_id === me.id));
+}
+
+// ---------- 모집글 수정: 출발 시간·인원·택시비·만나는 곳만 ----------
+let editing = null;
+function editRide(id) {
+  const r = rides.find(x => x.id === id); if (!r) return;
+  editing = r;
+  tab('post');
+  const d = new Date(r.depart_at);
+  $('from').value = r.from_place; $('to').value = r.to_place; $('from').readOnly = $('to').readOnly = true;
+  $('date').value = ymd(d); markDay(); $('time').value = d.toTimeString().slice(0, 5);
+  $('seats').value = r.seats; $('fare').value = r.fare || ''; $('note').value = r.note || '';
+  $('sameGender').checked = r.same_gender; $('sameGender').disabled = true;
+  $('new-ride').textContent = '모집글 수정'; $('addBtn').textContent = '수정 저장';
+  $('editHint').hidden = $('editCancel').hidden = false;
+  document.querySelector('.routes').hidden = true; document.querySelector('.swap').hidden = true;
+  $('similar').hidden = true; calc();
+}
+function exitEdit() {
+  if (!editing) return;
+  editing = null;
+  for (const id of ['from', 'to', 'note', 'fare', 'time']) $(id).value = '';
+  $('from').readOnly = $('to').readOnly = false; $('sameGender').disabled = false; $('sameGender').checked = true;
+  $('new-ride').textContent = '모집글 올리기'; $('addBtn').textContent = '모집글 올리기';
+  $('editHint').hidden = $('editCancel').hidden = true;
+  document.querySelector('.routes').hidden = false; document.querySelector('.swap').hidden = false;
+  calc();
+}
+async function saveEdit(departAt, fare) {
+  $('addBtn').disabled = true;
+  const { error } = await db.from('rides').update({ depart_at: departAt.toISOString(), seats: +$('seats').value, fare, note: $('note').value.trim() || null }).eq('id', editing.id);
+  $('addBtn').disabled = false;
+  if (error) return say(msgOf(error, '수정하지 못했어요: '));
+  exitEdit(); tab('list');
+  say('모집글을 수정했어요. 탄 사람에게 바뀐 내용이 알림으로 가요.', 'ok');
+  load();
 }
 
 async function add(force) {
@@ -704,6 +783,7 @@ async function add(force) {
   const departAt = new Date(`${day}T${t}`);   // 이 기기 시간대 기준
   if (departAt < new Date()) return say('이미 지난 시간이에요. 앞으로의 날짜와 시간으로 입력하세요.');
   if (departAt > plusDays(31)) return say('30일 안의 날짜로 정해 주세요.');
+  if (editing) return saveEdit(departAt, fare);
   if (!force) {
     await load();   // 최신 목록으로 확인
     const sim = similarRides(from, to, departAt);
@@ -721,9 +801,9 @@ async function add(force) {
   }
   $('similar').hidden = true;
   $('addBtn').disabled = true;
-  const { error } = await db.from('rides').insert({ from_place: from, to_place: to, depart_at: departAt.toISOString(), seats: +$('seats').value, fare, note: $('note').value.trim() || null });
+  const { error } = await db.from('rides').insert({ from_place: from, to_place: to, depart_at: departAt.toISOString(), seats: +$('seats').value, fare, note: $('note').value.trim() || null, same_gender: $('sameGender').checked });
   $('addBtn').disabled = false;
-  if (error) return say('올리지 못했어요: ' + error.message);
+  if (error) return say(msgOf(error, '올리지 못했어요: '));
   $('note').value = '';
   tab('list');   // 올린 뒤에는 목록으로 이동해 내 글을 보여준다
   say('모집글을 올렸어요.', 'ok');
@@ -742,7 +822,7 @@ async function joinSimilar(id) {
 const seatsTaken = r => (r.ride_members || []).length;
 async function join(id) {
   const { error } = await db.from('ride_members').insert({ ride_id: id });
-  if (error) say(/모집이 끝났/.test(error.message) ? '방금 모집이 끝났어요.' : '참여하지 못했어요: ' + error.message);
+  if (error) say(/모집이 끝났/.test(error.message) ? '방금 모집이 끝났어요.' : msgOf(error, '참여하지 못했어요: '));
   load();
 }
 async function leave(id) {
@@ -760,6 +840,80 @@ async function remove(id, sure) {
   load();
 }
 function cancelRemove() { confirming = null; render(); }
+
+// ---------- 지난 기록 + 노쇼 신고 ----------
+async function loadHistory() {
+  $('hist').innerHTML = '<p class="empty">불러오는 중…</p>';
+  const [{ data, error }, rep] = await Promise.all([
+    db.from('ride_members').select('ride:rides(id, owner, from_place, to_place, depart_at, seats, host:profiles!rides_owner_fkey(name, title), ride_members(user_id, member:profiles(name, title)))').eq('user_id', me.id),
+    db.from('reports').select('target, ride_id').eq('reason', 'noshow'),
+  ]);
+  if (error) return $('hist').innerHTML = `<p class="empty">기록을 불러오지 못했어요.</p>`;
+  const reported = new Set((rep.data || []).map(x => x.ride_id + ':' + x.target));
+  const since = Date.now() - 60 * 86400000;
+  const past = (data || []).map(x => x.ride).filter(r => r && new Date(r.depart_at) < Date.now() && new Date(r.depart_at) > since)
+    .sort((a, b) => new Date(b.depart_at) - new Date(a.depart_at));
+  $('hist').innerHTML = past.length ? past.map(r => {
+    const d = new Date(r.depart_at), canReport = Date.now() - d < 7 * 86400000;
+    const others = (r.ride_members || []).filter(m => m.user_id !== me.id);
+    return `<article class="card hist-item">
+      <p class="hist-when">${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]}) ${d.toTimeString().slice(0, 5)} · ${r.owner === me.id ? '내가 모집' : '동승'}</p>
+      <h3>${esc(r.from_place)} <span class="arr">→</span> ${esc(r.to_place)}</h3>
+      <ul class="riders">${others.length ? others.map(m => `<li><span>${esc(m.member?.name)} ${esc(m.member?.title)}${m.user_id === r.owner ? ' · 모집' : ''}</span>
+        ${reported.has(r.id + ':' + m.user_id) ? '<em>노쇼 신고함</em>' : canReport ? `<button class="link danger-link" onclick="noShow(${r.id}, '${m.user_id}')">노쇼 신고</button>` : ''}</li>`).join('') : '<li><span>같이 탄 사람이 없었어요.</span></li>'}</ul>
+    </article>`;
+  }).join('') : '<p class="empty">지난 60일 동안 탄 기록이 없어요.</p>';
+}
+async function noShow(rideId, target) {
+  const { error } = await db.from('reports').insert({ target, ride_id: rideId, reason: 'noshow' });
+  say(error ? (error.code === '23505' ? '이미 노쇼 신고한 사람이에요.' : msgOf(error, '신고하지 못했어요: ')) : '노쇼 신고를 접수했어요. 신고가 쌓이면 그 사람의 이용이 제한돼요.', error ? 'bad' : 'ok');
+  loadHistory();
+}
+
+// ---------- 노쇼로 이용 제한 중이면 안내 ----------
+async function checkRestriction() {
+  const { data } = await db.rpc('my_restriction');
+  const until = data ? new Date(data) : null;
+  const text = until ? `노쇼 신고가 쌓여 ${until.getMonth() + 1}/${until.getDate()} ${until.toTimeString().slice(0, 5)}까지 모집글 올리기와 동승이 제한돼요.` : '';
+  for (const id of ['restrictBanner', 'restrictBanner2']) { $(id).hidden = !until; $(id).textContent = text; }
+}
+
+// ---------- 신고 · 차단 ----------
+let blocked = new Set(), menu = null, reportReason = 'spam';
+async function loadBlocks() {
+  const { data } = await db.from('blocks').select('blocked');
+  blocked = new Set((data || []).map(b => b.blocked));
+}
+function openMenu(id, type) { menu = menu?.id === id && menu.type === type ? null : { id, type }; reportReason = 'spam'; confirming = null; render(); }
+function pickReason(el) { reportReason = el.dataset.r; el.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el)); }
+async function sendReport(id) {
+  const r = rides.find(x => x.id === id);
+  const { error } = await db.from('reports').insert({ target: r.owner, ride_id: id, reason: reportReason, detail: $('rep-' + id).value.trim() || null });
+  menu = null; render();
+  say(error ? (error.code === '23505' ? '이미 같은 이유로 신고한 글이에요.' : msgOf(error, '신고하지 못했어요: ')) : '신고를 접수했어요. 운영자가 확인할게요.', error ? 'bad' : 'ok');
+}
+async function blockUser(id) {
+  const r = rides.find(x => x.id === id);
+  const { error } = await db.from('blocks').insert({ blocked: r.owner });
+  menu = null;
+  if (error && error.code !== '23505') { render(); return say(msgOf(error, '차단하지 못했어요: ')); }
+  blocked.add(r.owner); render();
+  say(`${r.host?.name || '이 사람'}님을 차단했어요. 이제 서로의 글이 보이지 않아요. 해제는 내 정보에서 할 수 있어요.`, 'ok');
+}
+async function loadBlockList() {
+  const { data } = await db.from('blocks').select('blocked, who:profiles!blocks_blocked_fkey(name, title, company, dept)');
+  const list = data || [];
+  $('blockBox').hidden = !list.length;
+  $('blockList').innerHTML = list.map(b => `<li><span>${esc(b.who?.name)} ${esc(b.who?.title)} · ${esc(b.who?.company)} ${esc(b.who?.dept)}</span>
+    <button class="link" onclick="unblock('${b.blocked}')">차단 해제</button></li>`).join('');
+}
+async function unblock(uid) {
+  await db.from('blocks').delete().eq('blocked', uid);
+  blocked.delete(uid); loadBlockList();
+  say('차단을 해제했어요.', 'ok');
+}
+// 내가 탈 수 있는 글인지 (같은 성별 옵션)
+const canRide = r => !r.same_gender || (myProfile?.gender && myProfile.gender === r.host?.gender);
 
 // ---------- 목록: 위쪽 탭(전체 / 내가 올린 글 / 동승 요청한 글) + 모집 완료 숨기기 ----------
 let filter = 'all';
@@ -802,7 +956,7 @@ function render() {
   const isFull = r => seatsTaken(r) >= r.seats;
   rides = rides.filter(r => new Date(r.depart_at) > Date.now());   // 출발 시각이 지난 글은 바로 뺀다
   scheduleExpiry();
-  const found = rides.filter(matches), on = searching();
+  const found = rides.filter(r => !blocked.has(r.owner) && matches(r)), on = searching();
   $('qReset').hidden = !on;
   $('filterOn').textContent = qDay !== '' || $('qFrom').value || $('qTo').value ? '· 적용 중' : '';
   const sets = { all: found, mine: found.filter(r => r.owner === me.id), joined: found.filter(isIn) };
@@ -822,7 +976,7 @@ function render() {
 
 // ---------- 알림: 종 아이콘에 안 읽은 수, 누르면 모아 보기 ----------
 let unread = 0;
-const KIND = { full: '모집 완료', post: '모집글 등록', request: '동승 요청', cancel: '동승 취소', delete: '모집글 삭제' };
+const KIND = { full: '모집 완료', post: '모집글 등록', request: '동승 요청', cancel: '동승 취소', delete: '모집글 삭제', edit: '모집글 수정' };
 function setBadge(n) { unread = n; $('badge').hidden = !n; $('badge').textContent = n > 99 ? '99+' : n; $('bellBtn').setAttribute('aria-label', n ? `알림 ${n}개 안 읽음` : '알림'); }
 async function loadUnread() {
   const { data } = await db.from('notifications').select('id').eq('read', false);
@@ -843,13 +997,15 @@ async function showNotifs() {
   if (items.some(n => !n.read)) { await db.from('notifications').update({ read: true }).eq('read', false); setBadge(0); }
 }
 // 알림을 누르면 목록에서 그 모집글을 찾아 보여준다
+let focusId = null;   // 알림에서 눌러 들어온 글 (목록을 다시 그려도 강조가 유지되도록 상태로 둔다)
 async function openRide(id) {
-  showApp(); tab('list'); filter = 'all'; resetSearch();
-  await load();
+  show('app'); tab('list'); filter = 'all'; resetSearch();
+  await loadBlocks(); await load();
   const el = $('ride-' + id);
   if (!el) return say($('hideFull').checked ? '모집이 끝났거나 지난 글이에요. (모집 완료된 글 숨기기가 켜져 있어요)' : '이미 출발했거나 삭제된 글이에요.');
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  el.classList.add('focus'); setTimeout(() => el.classList.remove('focus'), 2000);
+  focusId = id; render();
+  $('ride-' + id).scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => { focusId = null; render(); }, 2500);
 }
 let clearArmed = null;
 async function clearNotifs() {
@@ -877,23 +1033,38 @@ function card(r) {
   const dots = Array.from({ length: r.seats }, (_, k) => `<i class="${k < joined ? 'on' : ''}"></i>`).join('');
   const names = members.map(x => esc(x.member?.name)).join(', ');
   const h = r.host || {};
+  const g = r.host?.gender === 'F' ? '여성만' : r.host?.gender === 'M' ? '남성만' : '';
+  const extra = mine || !menu || menu.id !== r.id ? '' : menu.type === 'report'
+    ? `<div class="pick"><p>왜 신고하나요?</p>
+         <div class="days reasons">${[['spam', '스팸·광고'], ['abuse', '부적절한 내용'], ['etc', '기타']].map(([k, t], i) => `<button type="button" class="${i ? '' : 'on'}" data-r="${k}" onclick="pickReason(this)">${t}</button>`).join('')}</div>
+         <input id="rep-${r.id}" maxlength="200" placeholder="자세한 내용 (선택)" style="margin-top:10px">
+         <div class="pick-btns"><button class="btn danger-solid" onclick="sendReport(${r.id})">신고 보내기</button></div>
+         <button class="link" onclick="openMenu(${r.id}, 'report')">취소</button></div>`
+    : `<div class="pick danger-box"><p>${esc(r.host?.name)}님을 차단할까요?</p><span class="sub">서로의 글이 보이지 않고, 서로의 글에 동승할 수 없어요. 해제는 내 정보에서 할 수 있어요.</span>
+         <div class="pick-btns"><button class="btn danger-solid" onclick="blockUser(${r.id})">차단</button></div>
+         <button class="link" onclick="openMenu(${r.id}, 'block')">취소</button></div>`;
+  const more = mine ? '' : `<div class="more"><button class="link" onclick="openMenu(${r.id}, 'report')">신고</button><button class="link" onclick="openMenu(${r.id}, 'block')">차단</button></div>`;
   const button = mine && confirming === r.id
       ? `<div class="pick danger-box"><p>이 모집글을 삭제할까요?</p><span class="sub">함께 타기로 한 사람에게도 알림이 가요.</span>
            <div class="pick-btns"><button class="btn danger-solid" onclick="remove(${r.id}, true)">삭제</button></div>
            <button class="link" onclick="cancelRemove()">취소</button></div>`
-    : mine ? `<button class="btn danger" onclick="remove(${r.id})">모집글 삭제</button>`
+    : mine ? `<div class="actions"><button class="btn ghost" onclick="editRide(${r.id})">수정</button><button class="btn danger" onclick="remove(${r.id})">삭제</button></div>`
     : inIt ? `<button class="btn ghost" onclick="leave(${r.id})">동승 취소</button>`
     : full ? `<button class="btn" disabled>모집 완료</button>`
+    : !canRide(r) ? `<button class="btn" disabled>${g ? g.replace('만', '') + '만' : '같은 성별만'} 탈 수 있어요</button>`
     : `<button class="btn" onclick="join(${r.id})">동승 요청</button>`;
   return `
-  <article class="card ride${full && !inIt ? ' full' : ''}" id="ride-${r.id}">
+  <article class="card ride${full && !inIt ? ' full' : ''}${focusId === r.id ? ' focus' : ''}" id="ride-${r.id}">
     <div class="when"><span class="day${day === '오늘' ? '' : ' later'}">${day}</span><time>${time}</time></div>
     <h3>${esc(r.from_place)} <span class="arr">→</span> ${esc(r.to_place)}</h3>
     <p class="fare">인당<b>${r.fare ? won(r.fare / r.seats) + '원' : '-'}</b></p>
     ${r.note ? `<p class="meet"><span>만나는 곳</span>${esc(r.note)}</p>` : ''}
+    ${r.same_gender && g ? `<p class="tags"><span class="tag">${g}</span></p>` : ''}
     <p class="host">모집 <b>${esc(h.name)} ${esc(h.title)}</b> · ${esc(h.company)} ${esc(h.dept)}</p>
     <div class="seats" aria-label="${joined}/${r.seats}명 참여">${dots}<span>${joined}/${r.seats}명 · ${names}</span></div>
     ${button}
+    ${extra}
+    ${more}
   </article>`;
 }
 
@@ -925,6 +1096,10 @@ async function route(session) {
   }
   if (!myProfile?.username) { resetting = false; return showProfile('signup'); }   // 가입 마무리 전: 아이디·비밀번호·정보 입력 필수
   if (resetting) { resetting = false; return showNewPw(); }                         // 비밀번호 찾기로 들어온 경우
+  if (!myProfile.gender) {   // 성별 기능 전에 가입한 사람: 성별부터 받는다
+    showProfile('edit'); startLive();
+    return say('같은 성별 매칭이 생겼어요. 성별을 선택하고 저장해 주세요.', 'ok');
+  }
   showApp();
   startLive();
 }

@@ -325,3 +325,142 @@ language sql security definer set search_path = '' as $$
 $$;
 revoke all on function public.delete_me() from public;
 grant execute on function public.delete_me() to authenticated;
+
+-- 14) 성별 (같은 성별 매칭용)
+alter table public.profiles add column if not exists gender text check (gender in ('M', 'F'));
+grant select (gender) on public.profiles to authenticated;
+
+-- 15) 모집글: 같은 성별끼리만 (기본 켜짐)
+alter table public.rides add column if not exists same_gender boolean not null default true;
+
+-- 알림 종류에 edit(모집글 수정) 추가
+alter table public.notifications drop constraint if exists notifications_kind_check;
+alter table public.notifications add constraint notifications_kind_check
+  check (kind in ('join', 'full', 'post', 'request', 'cancel', 'delete', 'edit'));
+
+-- 16) 신고: 운영자만 본다 (본인은 자기가 한 신고만 확인)
+create table if not exists public.reports (
+  id         bigint generated always as identity primary key,
+  reporter   uuid not null default auth.uid() references public.profiles on delete cascade,
+  target     uuid not null references public.profiles on delete cascade,
+  ride_id    bigint references public.rides on delete set null,
+  reason     text not null check (reason in ('spam', 'abuse', 'noshow', 'etc')),
+  detail     text check (length(detail) <= 200),
+  created_at timestamptz not null default now(),
+  check (reporter <> target)
+);
+create unique index if not exists reports_once on public.reports (reporter, target, coalesce(ride_id, 0), reason);
+alter table public.reports enable row level security;
+create policy "신고 등록" on public.reports for insert to authenticated with check (reporter = (select auth.uid()));
+create policy "내 신고 조회" on public.reports for select to authenticated using (reporter = (select auth.uid()));
+
+-- 17) 차단: 차단한 사람의 글은 안 보이고, 서로의 글에 동승할 수 없다
+create table if not exists public.blocks (
+  blocker    uuid not null default auth.uid() references public.profiles on delete cascade,
+  blocked    uuid not null references public.profiles on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker, blocked),
+  check (blocker <> blocked)
+);
+alter table public.blocks enable row level security;
+create policy "내 차단 조회" on public.blocks for select to authenticated using (blocker = (select auth.uid()));
+create policy "차단하기"     on public.blocks for insert to authenticated with check (blocker = (select auth.uid()));
+create policy "차단 해제"    on public.blocks for delete to authenticated using (blocker = (select auth.uid()));
+
+-- 18) 노쇼 제한: 30일 안에 서로 다른 3명에게 노쇼 신고를 받으면 마지막 신고로부터 7일간 모집·동승 제한
+create or replace function public.restricted_until(uid uuid) returns timestamptz
+language sql stable security definer set search_path = '' as $$
+  select case when count(distinct reporter) >= 3 then max(created_at) + interval '7 days' end
+  from public.reports where target = uid and reason = 'noshow' and created_at > now() - interval '30 days'
+$$;
+revoke all on function public.restricted_until(uuid) from public;
+create or replace function public.my_restriction() returns timestamptz
+language sql stable security definer set search_path = '' as $$
+  select r from public.restricted_until(auth.uid()) r where r > now()
+$$;
+revoke all on function public.my_restriction() from public;
+grant execute on function public.my_restriction() to authenticated;
+
+-- 19) 글 올리기 규칙: 제한 중 금지, 같은 성별 옵션엔 성별 필요, 미출발 글 3개·하루 10개, 같은 글 중복 금지
+create or replace function public.check_post() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare g text; until timestamptz;
+begin
+  until := public.restricted_until(new.owner);
+  if until > now() then raise exception '노쇼 신고가 쌓여 % 까지 모집글을 올릴 수 없어요', to_char(until at time zone 'Asia/Seoul', 'FMMM/FMDD HH24:MI'); end if;
+  select gender into g from public.profiles where id = new.owner;
+  if new.same_gender and g is null then raise exception '내 정보에서 성별을 먼저 선택해 주세요'; end if;
+  if (select count(*) from public.rides where owner = new.owner and depart_at > now()) >= 3 then
+    raise exception '아직 출발하지 않은 내 모집글은 3개까지 올릴 수 있어요'; end if;
+  if (select count(*) from public.rides where owner = new.owner and created_at > now() - interval '1 day') >= 10 then
+    raise exception '모집글은 하루에 10개까지 올릴 수 있어요'; end if;
+  if exists (select 1 from public.rides where owner = new.owner and depart_at = new.depart_at
+             and lower(from_place) = lower(new.from_place) and lower(to_place) = lower(new.to_place)) then
+    raise exception '같은 시간·같은 노선의 내 모집글이 이미 있어요'; end if;
+  return new;
+end $$;
+drop trigger if exists check_post on public.rides;
+create trigger check_post before insert on public.rides for each row execute function public.check_post();
+
+-- 20) 동승 규칙: 제한 중 금지, 차단 관계 금지, 같은 성별 옵션 확인 (글쓴이 자동 참여는 제외)
+create or replace function public.check_join() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare r public.rides; mine text; host text; until timestamptz;
+begin
+  select * into r from public.rides where id = new.ride_id;
+  if new.user_id = r.owner then return new; end if;
+  until := public.restricted_until(new.user_id);
+  if until > now() then raise exception '노쇼 신고가 쌓여 % 까지 동승할 수 없어요', to_char(until at time zone 'Asia/Seoul', 'FMMM/FMDD HH24:MI'); end if;
+  if exists (select 1 from public.blocks where (blocker = r.owner and blocked = new.user_id) or (blocker = new.user_id and blocked = r.owner)) then
+    raise exception '동승할 수 없는 모집글이에요'; end if;
+  if r.same_gender then
+    select gender into mine from public.profiles where id = new.user_id;
+    select gender into host from public.profiles where id = r.owner;
+    if mine is null then raise exception '내 정보에서 성별을 먼저 선택해 주세요'; end if;
+    if mine is distinct from host then raise exception '같은 성별만 탈 수 있는 모집글이에요'; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists check_join on public.ride_members;
+create trigger check_join before insert on public.ride_members for each row execute function public.check_join();
+
+-- 21) 모집글 수정: 작성자만, 출발 시간·인원·택시비·메모만 (노선·성별 옵션은 고정)
+create policy "내 글 수정" on public.rides for update to authenticated
+  using (owner = (select auth.uid())) with check (owner = (select auth.uid()));
+revoke update on public.rides from anon, authenticated;
+grant update (depart_at, seats, fare, note) on public.rides to authenticated;
+
+create or replace function public.check_edit() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  select count(*) into n from public.ride_members where ride_id = new.id;
+  if new.seats < n then raise exception '이미 탄 사람(%명)보다 인원을 줄일 수 없어요', n; end if;
+  if new.depart_at is distinct from old.depart_at and new.depart_at < now() then raise exception '지난 시간으로는 바꿀 수 없어요'; end if;
+  return new;
+end $$;
+drop trigger if exists check_edit on public.rides;
+create trigger check_edit before update on public.rides for each row execute function public.check_edit();
+
+create or replace function public.notify_edit() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare ch text := ''; who text; route text;
+begin
+  if new.depart_at is distinct from old.depart_at then
+    ch := ch || ', 출발 ' || to_char(old.depart_at at time zone 'Asia/Seoul', 'FMMM/FMDD HH24:MI') || ' → ' || to_char(new.depart_at at time zone 'Asia/Seoul', 'FMMM/FMDD HH24:MI'); end if;
+  if new.seats is distinct from old.seats then ch := ch || ', 인원 ' || old.seats || ' → ' || new.seats || '명'; end if;
+  if new.fare is distinct from old.fare then ch := ch || ', 택시비 ' || old.fare || ' → ' || new.fare || '원'; end if;
+  if new.note is distinct from old.note then ch := ch || ', 만나는 곳 "' || coalesce(new.note, '없음') || '"'; end if;
+  if ch = '' then return new; end if;
+  ch := substr(ch, 3);
+  select name || ' ' || title into who from public.profiles where id = new.owner;
+  route := new.from_place || ' → ' || new.to_place;
+  insert into public.notifications (user_id, ride_id, kind, body)
+  select m.user_id, new.id, 'edit', who || '님이 ' || route || ' 모집글을 바꿨어요: ' || ch
+  from public.ride_members m where m.ride_id = new.id and m.user_id <> new.owner;
+  insert into public.notifications (user_id, ride_id, kind, body)
+  values (new.owner, new.id, 'edit', route || ' 모집글을 바꿨어요: ' || ch);
+  return new;
+end $$;
+drop trigger if exists notify_edit on public.rides;
+create trigger notify_edit after update on public.rides for each row execute function public.notify_edit();
